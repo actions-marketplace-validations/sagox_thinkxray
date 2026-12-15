@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Format & Lint
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run unit & integration tests
+        run: cargo test --workspace
+
+      - name: Build release binary & check size budget
+        run: |
+          cargo build --release --bin thinkxray
+          SIZE=$(stat -c%s target/release/thinkxray)
+          echo "Binary size: ${SIZE} bytes"
+          test "$SIZE" -lt 5242880
+
+      - name: Build WASM target & check bundle size
+        run: |
+          cargo build -p thinkxray-wasm --target wasm32-unknown-unknown --release
+          WASM_SIZE=$(stat -c%s target/wasm32-unknown-unknown/release/thinkxray_wasm.wasm)
+          echo "WASM size: ${WASM_SIZE} bytes"
+          test "$WASM_SIZE" -lt 524288
+
+      - name: Smoke test CLI, Marketplace action.yml & playground JS
+        run: |
+          node --check web/app.js
+          sh -n install.sh
+          python3 -c 'import re; txt=open("action.yml").read(); d=re.search(r"^description:\s*\"([^\"]+)\"", txt, re.M).group(1); assert len(d) < 125, f"action.yml description too long: {len(d)}"; print("action.yml description len:", len(d))'
+          ./target/release/thinkxray analyze fixtures/deepseek_loop.txt --format json --share-url | grep -q '"share_url"'
+          ./target/release/thinkxray diff fixtures/deepseek_loop.txt fixtures/deepseek_clean.txt --fail-on-regression 5
+          ./target/release/thinkxray check fixtures/deepseek_clean.txt --fail-on-loop --max-overthinking 10 --require-grounded
+          ./target/release/thinkxray timeline fixtures/deepseek_loop.txt | grep -q '<svg'
+          ! ./target/release/thinkxray check fixtures/claude_agent_grounding.jsonl --require-grounded

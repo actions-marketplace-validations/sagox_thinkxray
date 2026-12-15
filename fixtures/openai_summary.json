@@ -1,0 +1,53 @@
+{
+  "id": "resp_019a8f",
+  "object": "response",
+  "model": "o3-mini",
+  "input": "Check the query latency and row count for pending orders.",
+  "output": [
+    {
+      "id": "rs_01",
+      "type": "reasoning",
+      "summary": [
+        {
+          "type": "summary_text",
+          "text": "The user wants the pending order count and query latency. I will execute the SQL count query using the read-only query tool and verify the returned row count."
+        },
+        {
+          "type": "summary_text",
+          "text": "The tool output returned 42 rows in 3.8 ms. Let's verify that the figure matches the requested filter (status = 'pending') before answering. Therefore, I can report 42 rows directly."
+        }
+      ],
+      "encrypted_content": "gAAAAABn..."
+    },
+    {
+      "id": "fc_01",
+      "type": "function_call",
+      "call_id": "call_sql_01",
+      "name": "query_readonly",
+      "arguments": "{\"sql\":\"SELECT count(*) AS total FROM orders WHERE status = 'pending'\"}"
+    },
+    {
+      "id": "fco_01",
+      "type": "function_call_output",
+      "call_id": "call_sql_01",
+      "output": "rows: 42 | latency_ms: 3.8 | exit code 0"
+    },
+    {
+      "id": "msg_01",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "There are 42 rows matching status = 'pending' (query completed in 3.8 ms, exit code 0)."
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "output_tokens": 210,
+    "output_tokens_details": {
+      "reasoning_tokens": 148
+    }
+  }
+}

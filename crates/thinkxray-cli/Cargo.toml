@@ -1,0 +1,15 @@
+[package]
+name = "thinkxray-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description.workspace = true
+
+[[bin]]
+name = "thinkxray"
+path = "src/main.rs"
+
+[dependencies]
+thinkxray-core = { path = "../thinkxray-core" }

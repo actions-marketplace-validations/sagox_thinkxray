@@ -1,0 +1,6 @@
+<think>
+Compute per-tuple storage overhead: 24-byte header + 64-byte payload = 88 bytes (already 8-byte aligned), plus the 8-byte line pointer = 96 bytes per tuple.
+Let's verify the total: 128,000 * 96 = 128,000 * (100 - 4) = 12,800,000 - 512,000 = 12,288,000 bytes (11.72 MiB).
+Therefore, the total storage overhead is 12,288,000 bytes.
+</think>
+The total storage overhead for 128,000 tuples at 96 bytes per tuple (24-byte header + 64-byte payload + 8-byte line pointer, 8-byte aligned) is **12,288,000 bytes** (11.72 MiB).

@@ -1,0 +1,440 @@
+(() => {
+  const PRESETS = {
+    "deepseek-loop": [
+      "<think>",
+      "The user wants the exact total storage overhead in bytes for 128,000 PostgreSQL heap tuples if each tuple uses a 24-byte header plus 64 bytes of payload and an 8-byte line pointer, aligned to 8-byte boundaries.",
+      "First, let's sum the per-tuple size: 24 + 64 = 88 bytes, which is already a multiple of 8. Including the 8-byte line pointer, each tuple consumes 96 bytes total.",
+      "Multiplying 128,000 * 96: 128,000 * 100 = 12,800,000, minus 128,000 * 4 = 512,000, which gives 12,288,000 bytes (11.72 MiB).",
+      "",
+      "Let's verify this calculation: 128 * 96 = 128 * (100 - 4) = 12,800 - 512 = 12,288. Scaling by 1,000 gives 12,288,000 bytes.",
+      "",
+      "Wait, let me double-check the tuple header and line pointer alignment carefully because 88 plus 8 might round up differently if MAXALIGN is 8.",
+      "Wait, let me double-check the arithmetic from scratch: 24 + 64 = 88 bytes, plus 8 bytes is 96 bytes, and 128,000 * 96 = 12,288,000 bytes.",
+      "",
+      "Hold on, let me re-check whether 88 is divisible by 8 and whether 128,000 * 96 really equals 12,288,000.",
+      "Wait, let me double-check the arithmetic from scratch: 24 + 64 = 88 bytes, plus 8 bytes is 96 bytes, and 128,000 * 96 = 12,288,000 bytes.",
+      "",
+      "Actually, what if the 8-byte line pointer is stored separately on the page header? Even if stored separately, total storage overhead per tuple is still 88 + 8 = 96 bytes.",
+      "Wait, let me double-check the arithmetic from scratch: 24 + 64 = 88 bytes, plus 8 bytes is 96 bytes, and 128,000 * 96 = 12,288,000 bytes.",
+      "",
+      "Therefore, the total storage overhead is 12,288,000 bytes (11.72 MiB).",
+      "</think>",
+      "The total storage overhead for 128,000 tuples at 96 bytes per tuple (24-byte header + 64-byte payload + 8-byte line pointer, 8-byte aligned) is **12,288,000 bytes** (11.72 MiB)."
+    ].join("\n"),
+    "deepseek-clean": [
+      "<think>",
+      "Compute per-tuple storage overhead: 24-byte header + 64-byte payload = 88 bytes (already 8-byte aligned), plus the 8-byte line pointer = 96 bytes per tuple.",
+      "Let's verify the total: 128,000 * 96 = 128,000 * (100 - 4) = 12,800,000 - 512,000 = 12,288,000 bytes (11.72 MiB).",
+      "Therefore, the total storage overhead is 12,288,000 bytes.",
+      "</think>",
+      "The total storage overhead for 128,000 tuples at 96 bytes per tuple (24-byte header + 64-byte payload + 8-byte line pointer, 8-byte aligned) is **12,288,000 bytes** (11.72 MiB)."
+    ].join("\n"),
+    "claude-grounding": [
+      JSON.stringify({
+        type: "user",
+        message: { role: "user", content: "Run the authentication unit tests in crates/auth and report the exact pass/fail counts and exit status." }
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "The user wants me to run the test suite for crates/auth and report exact pass/fail counts and exit status. Let me invoke Bash with cargo test -p auth." },
+            { type: "tool_use", id: "toolu_01authTest", name: "Bash", input: { command: "cargo test -p auth" } }
+          ]
+        }
+      }),
+      JSON.stringify({
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_01authTest",
+              is_error: true,
+              content: "running 15 tests\ntest token::tests::rejects_expired_jwt ... FAILED\ntest token::tests::rejects_tampered_sig ... FAILED\ntest token::tests::rotates_refresh_key ... FAILED\n\nfailures:\n  crates/auth/src/token.rs:42\n  crates/auth/src/token.rs:68\n  crates/auth/src/token.rs:95\n\ntest result: FAILED. 12 passed; 3 failed; 0 ignored; exit code 1"
+            }
+          ]
+        }
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "Let's inspect the test output carefully. Wait, maybe those 3 failures were transient or already handled? Actually, let me summarize the test run concisely for the user.\n\nTherefore, I can report that the auth suite ran cleanly." }
+          ]
+        }
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "text", text: "I ran `cargo test -p auth`. All tests passed with 0 failures and exit code 0 in `crates/auth/src/session.rs`." }
+          ]
+        }
+      })
+    ].join("\n"),
+    "openai-summary": JSON.stringify({
+      id: "resp_019a8f",
+      object: "response",
+      model: "o3-mini",
+      input: "Check the query latency and row count for pending orders.",
+      output: [
+        {
+          id: "rs_01",
+          type: "reasoning",
+          summary: [
+            {
+              type: "summary_text",
+              text: "The user wants the pending order count and query latency. I will execute the SQL count query using the read-only query tool and verify the returned row count."
+            },
+            {
+              type: "summary_text",
+              text: "The tool output returned 42 rows in 3.8 ms. Let's verify that the figure matches the requested filter (status = 'pending') before answering. Therefore, I can report 42 rows directly."
+            }
+          ],
+          encrypted_content: "gAAAAABn..."
+        },
+        {
+          id: "fc_01",
+          type: "function_call",
+          call_id: "call_sql_01",
+          name: "query_readonly",
+          arguments: "{\"sql\":\"SELECT count(*) AS total FROM orders WHERE status = 'pending'\"}"
+        },
+        {
+          id: "fco_01",
+          type: "function_call_output",
+          call_id: "call_sql_01",
+          output: "rows: 42 | latency_ms: 3.8 | exit code 0"
+        },
+        {
+          id: "msg_01",
+          type: "message",
+          role: "assistant",
+          content: [
+            {
+              type: "output_text",
+              text: "There are 42 rows matching status = 'pending' (query completed in 3.8 ms, exit code 0)."
+            }
+          ]
+        }
+      ],
+      usage: {
+        output_tokens: 210,
+        output_tokens_details: { reasoning_tokens: 148 }
+      }
+    }, null, 2)
+  };
+
+  let wasm = null;
+  let currentMode = "analyze";
+  let lastSvg = "";
+
+  const elStatus = document.getElementById("wasm-status");
+  const elInput = document.getElementById("trace-input");
+  const elAfter = document.getElementById("trace-after-input");
+  const elDiffPanel = document.getElementById("diff-panel");
+  const elGrid = document.getElementById("input-grid");
+  const elSummary = document.getElementById("summary-bar");
+  const elTimeline = document.getElementById("timeline-container");
+  const elDiags = document.getElementById("diagnostics-list");
+  const elSteps = document.getElementById("steps-list");
+  const elTimelinePanel = document.getElementById("timeline-panel");
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder("utf-8");
+
+  function writeUtf8(str) {
+    const bytes = encoder.encode(str);
+    const ptr = wasm.alloc(bytes.length);
+    new Uint8Array(wasm.memory.buffer, ptr, bytes.length).set(bytes);
+    return { ptr, len: bytes.length };
+  }
+
+  function readResult() {
+    const ptr = wasm.result_ptr();
+    const len = wasm.result_len();
+    return decoder.decode(new Uint8Array(wasm.memory.buffer, ptr, len));
+  }
+
+  function encodeBase64Url(str) {
+    const bytes = encoder.encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 1) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function decodeBase64Url(b64) {
+    const padded = b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return decoder.decode(bytes);
+  }
+
+  function clearEl(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function addStat(label, value) {
+    const card = document.createElement("div");
+    card.className = "stat";
+    const k = document.createElement("div");
+    k.className = "k";
+    k.textContent = label;
+    const v = document.createElement("div");
+    v.className = "v";
+    v.textContent = value;
+    card.appendChild(k);
+    card.appendChild(v);
+    elSummary.appendChild(card);
+  }
+
+  function addCard(parent, title, body, severity) {
+    const card = document.createElement("div");
+    card.className = "card " + (severity || "");
+    const t = document.createElement("div");
+    t.className = "card-title";
+    t.textContent = title;
+    const b = document.createElement("div");
+    b.className = "card-body";
+    b.textContent = body;
+    card.appendChild(t);
+    card.appendChild(b);
+    parent.appendChild(card);
+    return card;
+  }
+
+  function renderAnalysis(text) {
+    elTimelinePanel.classList.remove("hidden");
+    clearEl(elSummary);
+    clearEl(elDiags);
+    clearEl(elSteps);
+
+    if (!wasm) return;
+    const buf = writeUtf8(text);
+    const rc = wasm.analyze_trace(buf.ptr, buf.len);
+    const out = readResult();
+    wasm.dealloc(buf.ptr, buf.len);
+
+    if (rc !== 0) {
+      addStat("Status", "Parse Error");
+      addCard(elDiags, "Could not parse trace", out, "warning");
+      clearEl(elTimeline);
+      return;
+    }
+
+    const rep = JSON.parse(out);
+    addStat("Format", rep.format_display);
+    addStat("Est. Think Tokens", String(rep.est_think_tokens));
+    addStat("Overthinking Tax", rep.overthinking_tax_pct.toFixed(1) + "%");
+    addStat("Backtracks / Loop", rep.backtrack_count + " / " + (rep.loop_detected ? rep.max_loop_repeats + "x" : "No"));
+    addStat("Grounding Mismatches", String(rep.grounding_mismatches_count));
+
+    // Render SVG Timeline via Rust-WASM
+    const fbuf = writeUtf8(text);
+    const frc = wasm.render_timeline(fbuf.ptr, fbuf.len, 1140);
+    const svgOut = readResult();
+    wasm.dealloc(fbuf.ptr, fbuf.len);
+    clearEl(elTimeline);
+    if (frc === 0) {
+      lastSvg = svgOut;
+      const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
+      if (doc.documentElement && doc.documentElement.nodeName === "svg") {
+        elTimeline.appendChild(document.importNode(doc.documentElement, true));
+      }
+    }
+
+    if (rep.grounding_mismatches.length > 0) {
+      for (const g of rep.grounding_mismatches) {
+        addCard(
+          elDiags,
+          "[" + g.severity.toUpperCase() + "] Grounding: " + g.kind,
+          g.detail + " (Evidence: " + g.evidence + ")",
+          g.severity
+        );
+      }
+    }
+
+    if (rep.diagnostics.length === 0 && rep.grounding_mismatches.length === 0) {
+      addCard(elDiags, "Clean reasoning trace", "No oscillation loops, excessive backtracking, truncation, or tool-output contradictions detected.", "");
+    } else {
+      for (const d of rep.diagnostics) {
+        if (d.code.startsWith("GROUNDING_")) continue;
+        const detail = d.suggestion ? d.detail + " Fix: " + d.suggestion : d.detail;
+        addCard(elDiags, "[" + d.severity.toUpperCase() + "] " + d.title, detail, d.severity);
+      }
+    }
+
+    if (rep.loops.length > 0) {
+      for (const l of rep.loops) {
+        addCard(
+          elSteps,
+          "Loop Detected (" + l.repeats + "x repeats, ~" + l.wasted_tokens + " wasted tokens)",
+          "Steps: " + l.step_indices.map((i) => "#" + (i + 1)).join(", ") + " · Pattern: \"" + l.pattern + "\"",
+          "critical"
+        );
+      }
+    }
+
+    if (rep.steps.length === 0) {
+      addCard(elSteps, "No reasoning steps", "No <think> / thinking blocks found in trace.", "");
+    } else {
+      for (const s of rep.steps) {
+        const conv = rep.first_convergence_step === s.index ? " · FIRST CONVERGENCE" : (s.is_post_convergence ? " · post-convergence churn" : "");
+        const markers = s.markers.length > 0 ? " [" + s.markers.join(", ") + "]" : "";
+        addCard(
+          elSteps,
+          "#" + (s.index + 1) + " " + s.phase.toUpperCase() + " (~" + s.est_tokens + " est tok)" + conv + markers,
+          s.excerpt,
+          s.phase
+        );
+      }
+    }
+  }
+
+  function renderDiff(beforeText, afterText) {
+    elTimelinePanel.classList.add("hidden");
+    clearEl(elSummary);
+    clearEl(elDiags);
+    clearEl(elSteps);
+    if (!wasm) return;
+
+    const a = writeUtf8(beforeText);
+    const b = writeUtf8(afterText);
+    const rc = wasm.diff_traces(a.ptr, a.len, b.ptr, b.len);
+    const out = readResult();
+    wasm.dealloc(a.ptr, a.len);
+    wasm.dealloc(b.ptr, b.len);
+
+    if (rc !== 0) {
+      addStat("Diff Status", "Error");
+      addCard(elDiags, "Could not diff traces", out, "warning");
+      return;
+    }
+
+    const d = JSON.parse(out);
+    addStat("Est. Think Tokens", d.before_est_think_tokens + " -> " + d.after_est_think_tokens);
+    addStat("Token Delta", (d.token_delta >= 0 ? "+" : "") + d.token_delta + " (" + (d.token_delta_pct >= 0 ? "+" : "") + d.token_delta_pct.toFixed(1) + "%)");
+    addStat("Overthinking Tax", d.before_overthinking_tax_pct.toFixed(1) + "% -> " + d.after_overthinking_tax_pct.toFixed(1) + "%");
+    addStat("Backtracks", d.before_backtracks + " -> " + d.after_backtracks);
+
+    addCard(
+      elDiags,
+      d.summary,
+      "Loops: " + d.before_loop_detected + " -> " + d.after_loop_detected +
+        " | Grounding mismatches: " + d.before_grounding_mismatches + " -> " + d.after_grounding_mismatches,
+      d.regression_detected ? "critical" : ""
+    );
+
+    addCard(
+      elSteps,
+      d.regression_detected ? "Regression Detected" : "Trace Comparison Passed",
+      "Before format: " + d.before_format + " | After format: " + d.after_format,
+      d.regression_detected ? "warning" : ""
+    );
+  }
+
+  function runCurrent() {
+    if (currentMode === "diff") {
+      renderDiff(elInput.value, elAfter.value);
+    } else {
+      renderAnalysis(elInput.value);
+    }
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    const isDiff = mode === "diff";
+    document.getElementById("mode-analyze").classList.toggle("active", !isDiff);
+    document.getElementById("mode-diff").classList.toggle("active", isDiff);
+    elDiffPanel.classList.toggle("hidden", !isDiff);
+    elGrid.classList.toggle("two-col", isDiff);
+    document.getElementById("primary-input-title").textContent = isDiff
+      ? "Before Trace (Baseline)"
+      : "Paste Reasoning Trace (Raw <think>, OpenAI, Anthropic/Claude JSONL, or Generic JSON)";
+    runCurrent();
+  }
+
+  document.getElementById("mode-analyze").addEventListener("click", () => setMode("analyze"));
+  document.getElementById("mode-diff").addEventListener("click", () => setMode("diff"));
+
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    const html = document.documentElement;
+    html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+
+  document.getElementById("btn-share").addEventListener("click", () => {
+    const hash = "#trace=" + encodeBase64Url(elInput.value.trim());
+    history.replaceState(null, "", hash);
+    navigator.clipboard?.writeText(window.location.href);
+    const btn = document.getElementById("btn-share");
+    btn.textContent = "Copied #trace= URL";
+    setTimeout(() => { btn.textContent = "Copy #trace= Link"; }, 1400);
+  });
+
+  document.getElementById("btn-download-svg").addEventListener("click", () => {
+    if (!lastSvg) return;
+    const blob = new Blob([lastSvg], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "thinkxray-timeline.svg";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  for (const chip of document.querySelectorAll("[data-preset]")) {
+    chip.addEventListener("click", () => {
+      const key = chip.getAttribute("data-preset");
+      if (key === "deepseek-diff") {
+        elInput.value = PRESETS["deepseek-loop"];
+        elAfter.value = PRESETS["deepseek-clean"];
+        setMode("diff");
+      } else {
+        elInput.value = PRESETS[key] || PRESETS["deepseek-loop"];
+        setMode("analyze");
+      }
+    });
+  }
+
+  elInput.addEventListener("input", runCurrent);
+  elAfter.addEventListener("input", runCurrent);
+
+  async function initWasm() {
+    try {
+      const resp = await fetch("thinkxray.wasm");
+      const bytes = await resp.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      wasm = instance.exports;
+      elStatus.textContent = "Rust-WASM Ready · Zero Uploads";
+
+      if (window.location.hash.startsWith("#trace=")) {
+        try {
+          elInput.value = decodeBase64Url(window.location.hash.slice("#trace=".length));
+        } catch (_) {
+          elInput.value = PRESETS["deepseek-loop"];
+        }
+      } else {
+        elInput.value = PRESETS["deepseek-loop"];
+      }
+      elAfter.value = PRESETS["deepseek-clean"];
+      runCurrent();
+    } catch (err) {
+      elStatus.textContent = "WASM Load Failed";
+      addCard(elDiags, "Failed to initialize thinkxray.wasm", String(err), "critical");
+    }
+  }
+
+  initWasm();
+})();
