@@ -1,0 +1,14 @@
+{
+  "name": "thinkxray",
+  "version": "0.1.0",
+  "description": "Zero-LLM reasoning trace X-Ray, overthinking-loop detector, and deterministic tool-output grounding verifier for DeepSeek-V4.1, Qwen4, and Claude Code.",
+  "author": {
+    "name": "sagox",
+    "url": "https://github.com/sagox"
+  },
+  "repository": "https://github.com/sagox/thinkxray",
+  "license": "MIT",
+  "keywords": ["reasoning", "deepseek", "qwen", "claude-code", "mcp", "loop-detector", "grounding"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

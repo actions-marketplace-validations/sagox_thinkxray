@@ -1,12 +1,21 @@
 # thinkxray
 
-**516 KB single-binary, zero-dependency, zero-LLM X-Ray for reasoning-model and AI-agent traces — running 100% offline.**
+**516 KB single-binary, zero-dependency, zero-LLM X-Ray for DeepSeek-V4.1, Qwen4, Claude Code, and OpenAI reasoning traces — running 100% offline.**
 
-[Live Rust-WASM Playground](https://sagox.github.io/thinkxray/) · [中文文档](README.zh-CN.md) · [Agent Skill](SKILL.md)
+[Live Rust-WASM Playground](https://sagox.github.io/thinkxray/) · [中文文档](README.zh-CN.md) · [Agent Skill](skills/thinkxray/SKILL.md) · [Benchmark Script](bench/run_bench.sh)
 
 ![thinkxray Reasoning Phase Strip and Loop Heatmap](docs/timeline-preview.svg)
 
-No LLM-as-a-judge API keys. No SaaS trace uploads. No Python/Node runtime. Pipe raw `<think>...</think>` blocks, OpenAI Chat/Responses JSON, Anthropic/Claude Code `.jsonl` session transcripts, or generic agent traces straight into `thinkxray` — or inspect traces in browser RAM via WebAssembly (`connect-src 'none'`).
+No LLM-as-a-judge API keys. No SaaS trace uploads. No Python/Node runtime. Pipe raw `<think>...</think>` blocks (DeepSeek-R1/V4.1, Qwen3.8/Qwen4, `seppia`/`llama.cpp`), OpenAI Chat/Responses JSON, Anthropic/Claude Code `.jsonl` transcripts, or agent traces straight into `thinkxray` — or inspect traces in browser RAM via **223 KB** WebAssembly (`connect-src 'none'`).
+
+### Measured Throughput (`./bench/run_bench.sh 1000` on Intel Xeon @ 2.30 GHz)
+
+| Workload | Latency / Trace | Throughput | API Cost | Dependencies |
+|---|---:|---:|---:|---:|
+| DeepSeek / Qwen `<think>` loop audit | **0.92 ms** | **1,091 traces/s** | **$0.00** | 0 crates (`516 KB`) |
+| Claude Code `.jsonl` tool-grounding check | **0.58 ms** | **1,722 traces/s** | **$0.00** | 0 crates (`516 KB`) |
+| OpenAI Responses `reasoning.summary` | **0.43 ms** | **2,353 traces/s** | **$0.00** | 0 crates (`516 KB`) |
+| Browser WASM Playground (`connect-src 'none'`) | **< 2 ms** | Client RAM | **$0.00** | `223 KB` `.wasm` |
 
 ```console
 $ pbpaste | thinkxray
@@ -31,6 +40,9 @@ Diagnostics:
 ## Install
 
 ```bash
+# Agent Skill (Claude Code, Codex, Cursor, OpenCode)
+npx skills add sagox/thinkxray
+
 # Homebrew (macOS & Linux)
 brew install sagox/tap/thinkxray
 
