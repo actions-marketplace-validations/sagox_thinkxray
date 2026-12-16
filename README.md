@@ -1,4 +1,6 @@
 # thinkxray
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-thinkxray-037013fd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-thinkxray-037013fd)
+
 
 **516 KB single-binary, zero-dependency, zero-LLM X-Ray for DeepSeek-V4.1, Qwen4, Claude Code, and OpenAI reasoning traces — running 100% offline.**
 
