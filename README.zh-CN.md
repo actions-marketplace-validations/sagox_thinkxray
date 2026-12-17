@@ -1,4 +1,6 @@
 # thinkxray
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-thinkxray-037013fd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-thinkxray-037013fd)
+
 
 **仅 516 KB、零外部依赖、零 LLM 调用的推理模型与 AI Agent Trace 离线诊断工具（CLI + Rust-WASM + MCP + GitHub Action）。**
 
