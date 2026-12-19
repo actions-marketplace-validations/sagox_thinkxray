@@ -8,7 +8,7 @@
 
 ![thinkxray Reasoning Phase Strip and Loop Heatmap](docs/timeline-preview.svg)
 
-No LLM-as-a-judge API keys. No SaaS trace uploads. No Python/Node runtime. Pipe raw `<think>...</think>` blocks (DeepSeek-R1/V4.1, Qwen3.8/Qwen4, `seppia`/`llama.cpp`), OpenAI Chat/Responses JSON, Anthropic/Claude Code `.jsonl` transcripts, or agent traces straight into `thinkxray` — or inspect traces in browser RAM via **223 KB** WebAssembly (`connect-src 'none'`).
+No LLM-as-a-judge API keys. No SaaS trace uploads. No Python/Node runtime. Pipe raw `<think>...</think>` blocks (DeepSeek-R1/V4.1, Qwen3.8/Qwen4, `seppia`/`llama.cpp`), OpenAI Chat/Responses JSON, Anthropic/Claude Code `.jsonl` transcripts, or agent traces straight into `thinkxray` — or inspect traces in browser RAM via **223 KB** WebAssembly (`connect-src 'self'`).
 
 ### Measured Throughput (`./bench/run_bench.sh 1000` on Intel Xeon @ 2.30 GHz)
 
@@ -17,7 +17,7 @@ No LLM-as-a-judge API keys. No SaaS trace uploads. No Python/Node runtime. Pipe 
 | DeepSeek / Qwen `<think>` loop audit | **0.92 ms** | **1,091 traces/s** | **$0.00** | 0 crates (`516 KB`) |
 | Claude Code `.jsonl` tool-grounding check | **0.58 ms** | **1,722 traces/s** | **$0.00** | 0 crates (`516 KB`) |
 | OpenAI Responses `reasoning.summary` | **0.43 ms** | **2,353 traces/s** | **$0.00** | 0 crates (`516 KB`) |
-| Browser WASM Playground (`connect-src 'none'`) | **< 2 ms** | Client RAM | **$0.00** | `223 KB` `.wasm` |
+| Browser WASM Playground (`connect-src 'self'`) | **< 2 ms** | Client RAM | **$0.00** | `223 KB` `.wasm` |
 
 ```console
 $ pbpaste | thinkxray
@@ -79,7 +79,7 @@ thinkxray check fixtures/claude_agent_grounding.jsonl --fail-on-loop --max-overt
 
 ### 2. Zero-Upload Rust-WASM Playground
 
-Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to inspect reasoning traces strictly inside browser memory (`CSP: connect-src 'none'`).
+Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to inspect reasoning traces strictly inside browser memory (`CSP: connect-src 'self'`).
 
 - Share any trace safely via URL fragment (`#trace=...`) — trace contents never leave your browser or hit a server.
 - Switch between **Analyze & Timeline** and **Before / After Diff** with 1-click presets (`DeepSeek Overthinking Loop`, `Before vs After Diff`, `Claude Agent Tool-Grounding Bug`, `OpenAI Reasoning Summary`) and SVG export.

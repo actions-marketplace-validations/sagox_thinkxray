@@ -8,7 +8,7 @@
 
 ![thinkxray 推理阶段条与循环热图](docs/timeline-preview.svg)
 
-无需裁判模型 API Key，无需上传日志到第三方 SaaS，无需安装 Python/Node。直接将 `<think>...</think>` 原始输出、OpenAI Chat/Responses JSON、Anthropic/Claude Code `.jsonl` 会话记录或通用 Agent Trace 管道输入 `thinkxray`，或在浏览器端通过 WebAssembly 本地分析（严格 `connect-src 'none'`）。
+无需裁判模型 API Key，无需上传日志到第三方 SaaS，无需安装 Python/Node。直接将 `<think>...</think>` 原始输出、OpenAI Chat/Responses JSON、Anthropic/Claude Code `.jsonl` 会话记录或通用 Agent Trace 管道输入 `thinkxray`，或在浏览器端通过 WebAssembly 本地分析（严格 `connect-src 'self'`）。
 
 ---
 

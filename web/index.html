@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none';" />
   <title>thinkxray — Zero-Upload Reasoning Trace X-Ray &amp; Grounding Verifier</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -37,7 +37,7 @@
       <div class="panel">
         <div class="panel-head">
           <h2 id="primary-input-title">Paste Reasoning Trace (Raw &lt;think&gt;, OpenAI, Anthropic/Claude JSONL, or Generic JSON)</h2>
-          <span class="hint">100% local in browser RAM · connect-src 'none'</span>
+          <span class="hint">100% local in browser RAM · connect-src 'self'</span>
         </div>
         <textarea id="trace-input" spellcheck="false" placeholder="Paste DeepSeek/Qwen <think>...</think>, OpenAI Chat/Responses JSON, Anthropic/Claude Code .jsonl, or Generic Agent Trace JSON..."></textarea>
       </div>
