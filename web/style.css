@@ -249,6 +249,15 @@ textarea {
   overflow-x: auto;
 }
 
+#timeline-container svg .bg { fill: #0d1117; }
+#timeline-container svg .title { fill: #e6edf3; font: 600 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#timeline-container svg .subtitle { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#timeline-container svg .section-label { fill: #c9d1d9; font: 600 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#timeline-container svg .bar-text { fill: #0d1117; font: 700 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; pointer-events: none; }
+#timeline-container svg .seg { stroke: #0d1117; stroke-width: 1.2; rx: 3; ry: 3; transition: opacity 0.12s; }
+#timeline-container svg .seg:hover { opacity: 0.85; stroke: #ffffff; stroke-width: 1.6; }
+#timeline-container svg .legend-text { fill: #c9d1d9; font: 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
 .results-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
