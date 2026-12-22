@@ -4,18 +4,18 @@ version = 4
 
 [[package]]
 name = "thinkxray-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thinkxray-core",
 ]
 
 [[package]]
 name = "thinkxray-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "thinkxray-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thinkxray-core",
 ]

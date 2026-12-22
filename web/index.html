@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none';" />
-  <title>thinkxray — Zero-Upload Reasoning Trace X-Ray &amp; Grounding Verifier</title>
+  <title>thinkxray — Zero-Upload Coding-Agent Session &amp; Reasoning Trace X-Ray</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -36,10 +36,10 @@
     <section class="input-grid" id="input-grid">
       <div class="panel">
         <div class="panel-head">
-          <h2 id="primary-input-title">Paste Reasoning Trace (Raw &lt;think&gt;, OpenAI, Anthropic/Claude JSONL, or Generic JSON)</h2>
-          <span class="hint">100% local in browser RAM · connect-src 'self'</span>
+          <h2 id="primary-input-title">Paste Agent Session or Trace (Claude Code JSONL, OpenAI/Codex, Raw &lt;think&gt;, or Generic JSON)</h2>
+          <span class="hint">100% local in browser RAM · CLI: thinkxray scan</span>
         </div>
-        <textarea id="trace-input" spellcheck="false" placeholder="Paste DeepSeek/Qwen <think>...</think>, OpenAI Chat/Responses JSON, Anthropic/Claude Code .jsonl, or Generic Agent Trace JSON..."></textarea>
+        <textarea id="trace-input" spellcheck="false" placeholder="Paste Claude Code .jsonl session, DeepSeek/Qwen <think>...</think>, OpenAI Chat/Responses JSON, or Generic Agent Trace JSON..."></textarea>
       </div>
       <div class="panel hidden" id="diff-panel">
         <div class="panel-head">
