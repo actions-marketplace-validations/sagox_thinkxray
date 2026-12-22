@@ -364,7 +364,7 @@
     elGrid.classList.toggle("two-col", isDiff);
     document.getElementById("primary-input-title").textContent = isDiff
       ? "Before Trace (Baseline)"
-      : "Paste Reasoning Trace (Raw <think>, OpenAI, Anthropic/Claude JSONL, or Generic JSON)";
+      : "Paste Agent Session or Trace (Claude Code JSONL, OpenAI/Codex, Raw <think>, or Generic JSON)";
     runCurrent();
   }
 

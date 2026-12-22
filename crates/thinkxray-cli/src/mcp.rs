@@ -1,9 +1,13 @@
 use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
 
 use thinkxray_core::json::{escape_json_str, parse_json, JsonValue};
 use thinkxray_core::{
-    analyze_str, diff_traces, parse_trace, render_timeline_svg, verify_tool_grounding,
+    analyze_str, diff_traces, parse_trace, render_scan_svg, render_timeline_svg,
+    scan_local_sessions, verify_tool_grounding, AgentFilter, ScanOptions,
 };
+
+use crate::render::{render_scan_markdown, render_scan_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Framing {
@@ -141,6 +145,7 @@ pub fn handle_rpc_message(raw: &str) -> Option<String> {
 
 fn tools_schema() -> &'static str {
     concat!(
+        r#"{"name":"scan_local_sessions","description":"Zero-config offline scanner for local coding-agent session logs (~/.claude, ~/.codex, ~/.gemini or custom dir). Quantifies input/output/cache tokens, estimated USD spend, thinking share %, blind duplicate file reads, reasoning/tool loops, and grounding mismatches.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Optional custom directory path to scan instead of ~/.claude, ~/.codex, ~/.gemini"},"agent":{"type":"string","description":"Agent filter: all, claude, codex, or gemini (default: all)"},"limit":{"type":"integer","description":"Max top sessions to return (default: 10)"},"format":{"type":"string","description":"Output format: json, markdown, text, or svg (default: json)"},"width":{"type":"integer","description":"SVG width in pixels when format=svg (default: 1200)"}}}},"#,
         r#"{"name":"analyze_reasoning_trace","description":"Offline deterministic reasoning-trace diagnostics (<think> raw text, OpenAI Chat/Responses JSON, Anthropic/Claude Code JSONL, Generic agent traces). Computes structural phases, Overthinking Tax %, 5-gram oscillation loops, unclosed <think> truncation, and tool-output grounding mismatches.","inputSchema":{"type":"object","properties":{"trace":{"type":"string","description":"Raw reasoning trace or JSON/JSONL transcript"}},"required":["trace"]}},"#,
         r#"{"name":"diff_reasoning_traces","description":"Compare before and after reasoning traces to quantify token reduction, Overthinking Tax delta, backtrack changes, loops, and grounding regressions.","inputSchema":{"type":"object","properties":{"before":{"type":"string","description":"Baseline trace"},"after":{"type":"string","description":"Candidate trace"},"max_tax_delta_pct":{"type":"number","description":"Regression threshold in percentage points (default 5)"}},"required":["before","after"]}},"#,
         r#"{"name":"verify_tool_grounding","description":"Deterministically cross-check concrete tokens (exit codes, failure counts, row counts, file paths) in tool_result/observation blocks against claims in reasoning and final answers.","inputSchema":{"type":"object","properties":{"trace":{"type":"string","description":"Agent trace JSON/JSONL containing tool outputs"}},"required":["trace"]}},"#,
@@ -150,6 +155,38 @@ fn tools_schema() -> &'static str {
 
 fn call_tool(id_str: &str, name: &str, args: Option<&JsonValue>) -> String {
     match name {
+        "scan_local_sessions" => {
+            let root_dir = args
+                .and_then(|a| a.get_str("dir"))
+                .filter(|s| !s.trim().is_empty())
+                .map(PathBuf::from);
+            let agent_str = args.and_then(|a| a.get_str("agent")).unwrap_or("all");
+            let agent = match AgentFilter::parse(agent_str) {
+                Ok(a) => a,
+                Err(e) => return tool_err(id_str, &e),
+            };
+            let limit = args.and_then(|a| a.get_u64("limit")).unwrap_or(10) as usize;
+            let format = args
+                .and_then(|a| a.get_str("format"))
+                .unwrap_or("json")
+                .to_ascii_lowercase();
+            let width = args.and_then(|a| a.get_u64("width")).unwrap_or(1200) as u32;
+
+            match scan_local_sessions(&ScanOptions {
+                root_dir,
+                agent,
+                limit,
+            }) {
+                Ok(rep) => match format.as_str() {
+                    "json" => tool_ok(id_str, &rep.to_json()),
+                    "markdown" | "md" => tool_ok(id_str, &render_scan_markdown(&rep)),
+                    "text" => tool_ok(id_str, &render_scan_text(&rep)),
+                    "svg" => tool_ok(id_str, &render_scan_svg(&rep, width)),
+                    other => tool_err(id_str, &format!("unsupported format '{other}'")),
+                },
+                Err(e) => tool_err(id_str, &e),
+            }
+        }
         "analyze_reasoning_trace" => {
             let trace = args.and_then(|a| a.get_str("trace")).unwrap_or("");
             match analyze_str(trace) {
@@ -238,6 +275,8 @@ fn rpc_error(id_str: &str, code: i32, msg: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn mcp_initialize_list_and_call_work() {
@@ -248,6 +287,7 @@ mod tests {
 
         let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
         let list_resp = handle_rpc_message(list).unwrap();
+        assert!(list_resp.contains("scan_local_sessions"));
         assert!(list_resp.contains("analyze_reasoning_trace"));
         assert!(list_resp.contains("diff_reasoning_traces"));
         assert!(list_resp.contains("verify_tool_grounding"));
@@ -257,6 +297,34 @@ mod tests {
         let call_resp = handle_rpc_message(call).unwrap();
         assert!(call_resp.contains("\"isError\":false"));
         assert!(call_resp.contains("overthinking_tax_pct"));
+    }
+
+    #[test]
+    fn mcp_scan_local_sessions_works() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("thinkxray_mcp_scan_{nanos}"));
+        let codex_dir = dir.join(".codex").join("sessions");
+        fs::create_dir_all(&codex_dir).unwrap();
+        let rollout = concat!(
+            r#"{"type":"session_meta","payload":{"id":"cx-1","cwd":"/work/app","model":"gpt-5-codex"}}"#,
+            "\n",
+            r#"{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":5000,"cached_input_tokens":2000,"output_tokens":700,"reasoning_output_tokens":300}}}}"#
+        );
+        fs::write(codex_dir.join("rollout.jsonl"), rollout).unwrap();
+
+        let req = format!(
+            r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"scan_local_sessions","arguments":{{"dir":{},"agent":"codex","format":"json"}}}}}}"#,
+            escape_json_str(&dir.to_string_lossy())
+        );
+        let resp = handle_rpc_message(&req).unwrap();
+        assert!(resp.contains("\"isError\":false"));
+        assert!(resp.contains("cx-1"));
+        assert!(resp.contains("sessions_scanned"));
+
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

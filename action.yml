@@ -36,7 +36,7 @@ inputs:
   version:
     description: "thinkxray release tag to run (or 'latest')"
     required: false
-    default: "v0.1.0"
+    default: "v0.2.0"
   comment-pr:
     description: "Post a summary comment when running on pull_request with GITHUB_TOKEN"
     required: false
