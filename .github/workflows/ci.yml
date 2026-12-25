@@ -48,6 +48,8 @@ jobs:
           ./target/release/thinkxray check fixtures/deepseek_clean.txt --fail-on-loop --max-overthinking 10 --require-grounded
           ./target/release/thinkxray timeline fixtures/deepseek_loop.txt | grep -q '<svg'
           ! ./target/release/thinkxray check fixtures/claude_agent_grounding.jsonl --require-grounded
-          ./target/release/thinkxray scan --dir fixtures --format json | grep -q '"schema_version":"0.2.0"'
+          ./target/release/thinkxray scan --dir fixtures --format json | grep -q '"schema_version":"0.3.0"'
           ./target/release/thinkxray scan --dir fixtures --format svg | grep -q '<svg'
           ! ./target/release/thinkxray scan --dir fixtures --format svg | grep -q '<style'
+          ./target/release/thinkxray hook --print-config | grep -q 'thinkxray hook --format json'
+          ./target/release/thinkxray hook --transcript fixtures/claude_agent_grounding.jsonl --format json | grep -q '"systemMessage"'

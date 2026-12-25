@@ -110,6 +110,53 @@ pub unsafe extern "C" fn render_timeline(ptr: *const u8, len: usize, width: u32)
     }
 }
 
+/// Scans a JSON array of `[{"name":"...","content":"..."}]` or a single session transcript in browser memory.
+/// Returns 0 on success (ScanReport JSON stored in result buffer), 1 on error.
+/// # Safety
+/// `ptr` must point to `len` valid UTF-8 bytes.
+#[no_mangle]
+pub unsafe extern "C" fn scan_session_bundle(ptr: *const u8, len: usize) -> u32 {
+    let slice = std::slice::from_raw_parts(ptr, len);
+    let Ok(input) = std::str::from_utf8(slice) else {
+        set_result(b"invalid UTF-8 input".to_vec());
+        return 1;
+    };
+    match thinkxray_core::scan_bundle_json(input, thinkxray_core::AgentFilter::All, 20) {
+        Ok(rep) => {
+            set_result(rep.to_json().into_bytes());
+            0
+        }
+        Err(e) => {
+            set_result(e.into_bytes());
+            1
+        }
+    }
+}
+
+/// Renders a strict-CSP SVG dashboard for a JSON bundle or single session transcript in browser memory.
+/// Returns 0 on success (SVG bytes stored in result buffer), 1 on error.
+/// # Safety
+/// `ptr` must point to `len` valid UTF-8 bytes.
+#[no_mangle]
+pub unsafe extern "C" fn render_scan_card(ptr: *const u8, len: usize, width: u32) -> u32 {
+    let slice = std::slice::from_raw_parts(ptr, len);
+    let Ok(input) = std::str::from_utf8(slice) else {
+        set_result(b"invalid UTF-8 input".to_vec());
+        return 1;
+    };
+    match thinkxray_core::scan_bundle_json(input, thinkxray_core::AgentFilter::All, 20) {
+        Ok(rep) => {
+            let svg = thinkxray_core::render_scan_svg(&rep, width);
+            set_result(svg.into_bytes());
+            0
+        }
+        Err(e) => {
+            set_result(e.into_bytes());
+            1
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +186,31 @@ mod tests {
             let diff_slice = std::slice::from_raw_parts(result_ptr(), result_len());
             let diff_out = std::str::from_utf8(diff_slice).unwrap();
             assert!(diff_out.contains("\"token_delta\":0"));
+        }
+    }
+
+    #[test]
+    fn wasm_scan_bundle_and_card_work() {
+        let bundle = r#"[{"name":".claude/projects/demo/s1.jsonl","content":"{\"type\":\"assistant\",\"sessionId\":\"s1\",\"message\":{\"id\":\"m1\",\"model\":\"claude-sonnet-4-5\",\"role\":\"assistant\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":200,\"cache_read_input_tokens\":5000},\"content\":[{\"type\":\"tool_use\",\"id\":\"u1\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/lib.rs\"}},{\"type\":\"tool_use\",\"id\":\"u2\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/lib.rs\"}}]}}"}]"#;
+        let ptr = alloc(bundle.len());
+        unsafe {
+            std::ptr::copy_nonoverlapping(bundle.as_ptr(), ptr, bundle.len());
+            let rc = scan_session_bundle(ptr, bundle.len());
+            assert_eq!(rc, 0);
+            let json_out =
+                std::str::from_utf8(std::slice::from_raw_parts(result_ptr(), result_len()))
+                    .unwrap();
+            assert!(json_out.contains("\"sessions_scanned\":1"));
+            assert!(json_out.contains("\"duplicate_reads\":1"));
+
+            let rc_svg = render_scan_card(ptr, bundle.len(), 1140);
+            dealloc(ptr, bundle.len());
+            assert_eq!(rc_svg, 0);
+            let svg_out =
+                std::str::from_utf8(std::slice::from_raw_parts(result_ptr(), result_len()))
+                    .unwrap();
+            assert!(svg_out.starts_with("<svg "));
+            assert!(!svg_out.contains("<style"));
         }
     }
 }

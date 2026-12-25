@@ -1,14 +1,14 @@
 {
   "name": "thinkxray",
-  "version": "0.2.0",
-  "description": "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini) & reasoning traces: token burn, blind duplicate file reads, loops & grounding.",
+  "version": "0.3.0",
+  "description": "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor), Stop hooks & reasoning traces: token burn, blind duplicate file reads, loops & grounding.",
   "author": {
     "name": "sagox",
     "url": "https://github.com/sagox"
   },
   "repository": "https://github.com/sagox/thinkxray",
   "license": "MIT",
-  "keywords": ["claude-code", "codex", "gemini", "token-usage", "cost", "reasoning", "mcp", "loop-detector", "grounding"],
+  "keywords": ["claude-code", "codex", "gemini", "opencode", "cursor", "token-usage", "cost", "reasoning", "mcp", "hooks", "loop-detector", "grounding"],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"
 }

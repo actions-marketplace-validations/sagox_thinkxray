@@ -1,0 +1,10 @@
+{
+  "name": "thinkxray",
+  "version": "0.3.0",
+  "description": "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor), Stop hooks & reasoning traces.",
+  "author": "sagox",
+  "repository": "https://github.com/sagox/thinkxray",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

@@ -127,23 +127,72 @@
         output_tokens: 210,
         output_tokens_details: { reasoning_tokens: 148 }
       }
-    }, null, 2)
+    }, null, 2),
+    "local-scan-bundle": JSON.stringify([
+      {
+        name: ".claude/projects/api-gateway/sess-9f2a.jsonl",
+        content: [
+          JSON.stringify({ type: "user", sessionId: "sess-9f2a", cwd: "/work/api-gateway", message: { role: "user", content: "Fix rate limiter and check tests" } }),
+          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m1", model: "claude-opus-4-5-20251101", role: "assistant", usage: { input_tokens: 2200, output_tokens: 780, cache_read_input_tokens: 34000, cache_creation_input_tokens: 4500 }, content: [{ type: "thinking", thinking: "Inspecting src/middleware/rate_limit.rs first." }, { type: "tool_use", id: "t1", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }] } }),
+          JSON.stringify({ type: "user", sessionId: "sess-9f2a", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "pub fn check() -> bool { true }" }] } }),
+          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m2", model: "claude-opus-4-5-20251101", role: "assistant", usage: { input_tokens: 1600, output_tokens: 940, cache_read_input_tokens: 36000, cache_creation_input_tokens: 0 }, content: [{ type: "thinking", thinking: "Wait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic." }, { type: "tool_use", id: "t2", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }, { type: "text", text: "Rate limiter updated cleanly." }] } })
+        ].join("\n")
+      },
+      {
+        name: ".codex/sessions/2026/12/25/rollout-8b3d.jsonl",
+        content: [
+          JSON.stringify({ type: "session_meta", payload: { id: "rollout-8b3d", cwd: "/work/sql-planner", model: "gpt-5-codex" } }),
+          JSON.stringify({ type: "response_item", payload: { type: "reasoning", summary: [{ type: "summary_text", text: "Checking planner index selectivity." }] } }),
+          JSON.stringify({ type: "response_item", payload: { type: "function_call", call_id: "c1", name: "read_file", arguments: "{\"path\":\"src/planner.rs\"}" } }),
+          JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "c1", output: "fn plan() {}" } }),
+          JSON.stringify({ type: "response_item", payload: { type: "function_call", call_id: "c2", name: "read_file", arguments: "{\"path\":\"src/planner.rs\"}" } }),
+          JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "c2", output: "fn plan() {}" } }),
+          JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: 24000, cached_input_tokens: 16000, output_tokens: 2900, reasoning_output_tokens: 1400, total_tokens: 26900 } } } })
+        ].join("\n")
+      },
+      {
+        name: ".gemini/tmp/ui-kit/chats/chat-21e0.json",
+        content: JSON.stringify({
+          sessionId: "chat-21e0",
+          projectHash: "ui-kit",
+          messages: [
+            { id: "1", type: "user", content: "Summarize README" },
+            { id: "2", type: "gemini", model: "gemini-2.5-pro", content: "Summarized cleanly.", thoughts: [{ subject: "Read", description: "Checking README." }], tokens: { input: 3200, output: 240, cached: 1400, thoughts: 310, tool: 40, total: 3790 } }
+          ]
+        })
+      },
+      {
+        name: ".local/share/opencode/storage/oc-proxy-04.json",
+        content: JSON.stringify({
+          info: { id: "oc-proxy-04", cwd: "/work/edge-proxy", modelID: "deepseek-v4", tokens: { input: 9500, output: 1100, reasoning: 420, cache: { read: 14000, write: 0 } } },
+          parts: [
+            { type: "reasoning", text: "Checking upstream TLS handshake timeout." },
+            { type: "text", text: "Proxy config verified." }
+          ]
+        })
+      }
+    ], null, 2)
   };
 
   let wasm = null;
-  let currentMode = "analyze";
+  let currentMode = "scan";
   let lastSvg = "";
 
   const elStatus = document.getElementById("wasm-status");
   const elInput = document.getElementById("trace-input");
   const elAfter = document.getElementById("trace-after-input");
   const elDiffPanel = document.getElementById("diff-panel");
+  const elPrimaryPanel = document.getElementById("primary-panel");
   const elGrid = document.getElementById("input-grid");
   const elSummary = document.getElementById("summary-bar");
   const elTimeline = document.getElementById("timeline-container");
   const elDiags = document.getElementById("diagnostics-list");
   const elSteps = document.getElementById("steps-list");
   const elTimelinePanel = document.getElementById("timeline-panel");
+  const elVisualTitle = document.getElementById("visual-panel-title");
+  const elLeftTitle = document.getElementById("left-list-title");
+  const elRightTitle = document.getElementById("right-list-title");
+  const elFilePicker = document.getElementById("file-picker");
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8");
@@ -347,8 +396,74 @@
     );
   }
 
+  function renderScan(text) {
+    elTimelinePanel.classList.remove("hidden");
+    clearEl(elSummary);
+    clearEl(elDiags);
+    clearEl(elSteps);
+
+    if (!wasm) return;
+    const buf = writeUtf8(text);
+    const rc = wasm.scan_session_bundle(buf.ptr, buf.len);
+    const out = readResult();
+    wasm.dealloc(buf.ptr, buf.len);
+
+    if (rc !== 0) {
+      addStat("Scan Status", "Waiting / Error");
+      addCard(elDiags, "Could not scan session bundle", out, "warning");
+      clearEl(elTimeline);
+      return;
+    }
+
+    const rep = JSON.parse(out);
+    const tot = rep.totals;
+    addStat("Sessions", String(rep.sessions_scanned));
+    addStat("Est. Cost", "$" + tot.estimated_cost_usd.toFixed(4));
+    addStat("Avoidable Waste", "$" + tot.wasted_cost_usd.toFixed(4));
+    addStat("Dup File Reads", String(tot.duplicate_reads));
+    addStat("Loops / Grounding", tot.sessions_with_loops + " / " + tot.sessions_with_grounding_mismatches);
+
+    const sbuf = writeUtf8(text);
+    const src = wasm.render_scan_card(sbuf.ptr, sbuf.len, 1140);
+    const svgOut = readResult();
+    wasm.dealloc(sbuf.ptr, sbuf.len);
+    clearEl(elTimeline);
+    if (src === 0) {
+      lastSvg = svgOut;
+      const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
+      if (doc.documentElement && doc.documentElement.nodeName === "svg") {
+        doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
+        elTimeline.appendChild(document.importNode(doc.documentElement, true));
+      }
+    }
+
+    for (const r of rep.recommendations) {
+      addCard(elDiags, "Actionable Recommendation", r, tot.sessions_with_waste > 0 ? "warning" : "");
+    }
+    for (const h of rep.duplicate_read_hotspots) {
+      addCard(
+        elDiags,
+        "Blind Duplicate Read: " + h.path,
+        h.extra_reads + "x extra re-read(s) without intervening edits (~" + h.est_tokens + " wasted tokens)",
+        "critical"
+      );
+    }
+
+    for (const s of rep.top_sessions) {
+      const flags = s.waste_flags.length > 0 ? s.waste_flags.join(" · ") : "CLEAN";
+      addCard(
+        elSteps,
+        "[" + s.agent + "] " + s.project + "/" + s.session_id + " · $" + s.estimated_cost_usd.toFixed(4),
+        s.model + " | " + s.total_tokens + " tok (think " + s.thinking_share_pct.toFixed(1) + "%, cache " + s.cache_hit_pct.toFixed(0) + "%) | " + flags,
+        s.has_waste ? "warning" : ""
+      );
+    }
+  }
+
   function runCurrent() {
-    if (currentMode === "diff") {
+    if (currentMode === "scan") {
+      renderScan(elInput.value);
+    } else if (currentMode === "diff") {
       renderDiff(elInput.value, elAfter.value);
     } else {
       renderAnalysis(elInput.value);
@@ -357,19 +472,67 @@
 
   function setMode(mode) {
     currentMode = mode;
+    const isScan = mode === "scan";
+    const isAnalyze = mode === "analyze";
     const isDiff = mode === "diff";
-    document.getElementById("mode-analyze").classList.toggle("active", !isDiff);
+    document.getElementById("mode-scan").classList.toggle("active", isScan);
+    document.getElementById("mode-analyze").classList.toggle("active", isAnalyze);
     document.getElementById("mode-diff").classList.toggle("active", isDiff);
     elDiffPanel.classList.toggle("hidden", !isDiff);
     elGrid.classList.toggle("two-col", isDiff);
-    document.getElementById("primary-input-title").textContent = isDiff
-      ? "Before Trace (Baseline)"
-      : "Paste Agent Session or Trace (Claude Code JSONL, OpenAI/Codex, Raw <think>, or Generic JSON)";
+
+    if (isScan) {
+      document.getElementById("primary-input-title").textContent =
+        "Session Bundle or Drop Local Files (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor)";
+      elVisualTitle.textContent = "Local Coding-Agent Token-Burn & Waste X-Ray";
+      elLeftTitle.textContent = "Recommendations & Duplicate Read Hotspots";
+      elRightTitle.textContent = "Top Token-Burning & Wasteful Sessions";
+    } else if (isDiff) {
+      document.getElementById("primary-input-title").textContent = "Before Trace (Baseline)";
+      elLeftTitle.textContent = "Diff Summary";
+      elRightTitle.textContent = "Status";
+    } else {
+      document.getElementById("primary-input-title").textContent =
+        "Paste Agent Session or Trace (Claude Code JSONL, OpenAI/Codex, Raw <think>, or Generic JSON)";
+      elVisualTitle.textContent = "Reasoning Phase Strip & Loop Heatmap";
+      elLeftTitle.textContent = "Diagnostics & Tool-Output Grounding";
+      elRightTitle.textContent = "Reasoning Steps & Loops";
+    }
     runCurrent();
   }
 
+  async function loadDroppedFiles(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const entries = [];
+    for (const file of Array.from(fileList)) {
+      const content = await file.text();
+      entries.push({ name: file.webkitRelativePath || file.name, content });
+    }
+    elInput.value = JSON.stringify(entries, null, 2);
+    setMode("scan");
+  }
+
+  document.getElementById("mode-scan").addEventListener("click", () => setMode("scan"));
   document.getElementById("mode-analyze").addEventListener("click", () => setMode("analyze"));
   document.getElementById("mode-diff").addEventListener("click", () => setMode("diff"));
+
+  if (elFilePicker) {
+    elFilePicker.addEventListener("change", (e) => loadDroppedFiles(e.target.files));
+  }
+  if (elPrimaryPanel) {
+    elPrimaryPanel.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      elPrimaryPanel.classList.add("dragover");
+    });
+    elPrimaryPanel.addEventListener("dragleave", () => {
+      elPrimaryPanel.classList.remove("dragover");
+    });
+    elPrimaryPanel.addEventListener("drop", (e) => {
+      e.preventDefault();
+      elPrimaryPanel.classList.remove("dragover");
+      loadDroppedFiles(e.dataTransfer?.files);
+    });
+  }
 
   document.getElementById("btn-theme").addEventListener("click", () => {
     const html = document.documentElement;
@@ -391,7 +554,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "thinkxray-timeline.svg";
+    a.download = currentMode === "scan" ? "thinkxray-scan.svg" : "thinkxray-timeline.svg";
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -399,7 +562,10 @@
   for (const chip of document.querySelectorAll("[data-preset]")) {
     chip.addEventListener("click", () => {
       const key = chip.getAttribute("data-preset");
-      if (key === "deepseek-diff") {
+      if (key === "local-scan-bundle") {
+        elInput.value = PRESETS["local-scan-bundle"];
+        setMode("scan");
+      } else if (key === "deepseek-diff") {
         elInput.value = PRESETS["deepseek-loop"];
         elAfter.value = PRESETS["deepseek-clean"];
         setMode("diff");
@@ -424,14 +590,17 @@
       if (window.location.hash.startsWith("#trace=")) {
         try {
           elInput.value = decodeBase64Url(window.location.hash.slice("#trace=".length));
+          currentMode = "analyze";
         } catch (_) {
-          elInput.value = PRESETS["deepseek-loop"];
+          elInput.value = PRESETS["local-scan-bundle"];
+          currentMode = "scan";
         }
       } else {
-        elInput.value = PRESETS["deepseek-loop"];
+        elInput.value = PRESETS["local-scan-bundle"];
+        currentMode = "scan";
       }
       elAfter.value = PRESETS["deepseek-clean"];
-      runCurrent();
+      setMode(currentMode);
     } catch (err) {
       elStatus.textContent = "WASM Load Failed";
       addCard(elDiags, "Failed to initialize thinkxray.wasm", String(err), "critical");

@@ -107,17 +107,28 @@ pub fn handle_rpc_message(raw: &str) -> Option<String> {
     }
 
     match method {
-        "initialize" => Some(format!(
-            concat!(
-                "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{",
-                "\"protocolVersion\":\"2024-11-05\",",
-                "\"capabilities\":{{\"tools\":{{}}}},",
-                "\"serverInfo\":{{\"name\":\"thinkxray\",\"version\":\"{}\"}}",
-                "}}}}"
-            ),
-            id_str,
-            env!("CARGO_PKG_VERSION")
-        )),
+        "initialize" => {
+            let client_ver = val
+                .get("params")
+                .and_then(|p| p.get_str("protocolVersion"))
+                .unwrap_or("2025-11-25");
+            let proto = match client_ver {
+                "2024-11-05" | "2025-03-26" | "2025-06-18" | "2025-11-25" => client_ver,
+                _ => "2025-11-25",
+            };
+            Some(format!(
+                concat!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{",
+                    "\"protocolVersion\":{},",
+                    "\"capabilities\":{{\"tools\":{{}}}},",
+                    "\"serverInfo\":{{\"name\":\"thinkxray\",\"version\":\"{}\"}}",
+                    "}}}}"
+                ),
+                id_str,
+                escape_json_str(proto),
+                env!("CARGO_PKG_VERSION")
+            ))
+        }
         "ping" => Some(format!(
             "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{}}}}",
             id_str
@@ -145,7 +156,8 @@ pub fn handle_rpc_message(raw: &str) -> Option<String> {
 
 fn tools_schema() -> &'static str {
     concat!(
-        r#"{"name":"scan_local_sessions","description":"Zero-config offline scanner for local coding-agent session logs (~/.claude, ~/.codex, ~/.gemini or custom dir). Quantifies input/output/cache tokens, estimated USD spend, thinking share %, blind duplicate file reads, reasoning/tool loops, and grounding mismatches.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Optional custom directory path to scan instead of ~/.claude, ~/.codex, ~/.gemini"},"agent":{"type":"string","description":"Agent filter: all, claude, codex, or gemini (default: all)"},"limit":{"type":"integer","description":"Max top sessions to return (default: 10)"},"format":{"type":"string","description":"Output format: json, markdown, text, or svg (default: json)"},"width":{"type":"integer","description":"SVG width in pixels when format=svg (default: 1200)"}}}},"#,
+        r#"{"name":"scan_local_sessions","description":"Zero-config offline scanner for local coding-agent session logs (~/.claude, ~/.codex, ~/.gemini, ~/.local/share/opencode, ~/.cursor or custom dir). Quantifies input/output/cache tokens, estimated USD spend, thinking share %, blind duplicate file reads, reasoning/tool loops, and grounding mismatches.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Optional custom directory path to scan instead of default agent roots"},"agent":{"type":"string","description":"Agent filter: all, claude, codex, gemini, opencode, or cursor (default: all)"},"limit":{"type":"integer","description":"Max top sessions to return (default: 10)"},"format":{"type":"string","description":"Output format: json, markdown, text, or svg (default: json)"},"width":{"type":"integer","description":"SVG width in pixels when format=svg (default: 1200)"}}}},"#,
+        r#"{"name":"inspect_session","description":"Inspect a single local coding-agent session transcript file (Claude Code, Codex, Gemini, OpenCode, or Cursor) and return token spend, waste, duplicate file reads, loops, grounding mismatches, and concrete remediation steps.","inputSchema":{"type":"object","properties":{"transcript_path":{"type":"string","description":"Path to a local session .jsonl or .json transcript file"}},"required":["transcript_path"]}},"#,
         r#"{"name":"analyze_reasoning_trace","description":"Offline deterministic reasoning-trace diagnostics (<think> raw text, OpenAI Chat/Responses JSON, Anthropic/Claude Code JSONL, Generic agent traces). Computes structural phases, Overthinking Tax %, 5-gram oscillation loops, unclosed <think> truncation, and tool-output grounding mismatches.","inputSchema":{"type":"object","properties":{"trace":{"type":"string","description":"Raw reasoning trace or JSON/JSONL transcript"}},"required":["trace"]}},"#,
         r#"{"name":"diff_reasoning_traces","description":"Compare before and after reasoning traces to quantify token reduction, Overthinking Tax delta, backtrack changes, loops, and grounding regressions.","inputSchema":{"type":"object","properties":{"before":{"type":"string","description":"Baseline trace"},"after":{"type":"string","description":"Candidate trace"},"max_tax_delta_pct":{"type":"number","description":"Regression threshold in percentage points (default 5)"}},"required":["before","after"]}},"#,
         r#"{"name":"verify_tool_grounding","description":"Deterministically cross-check concrete tokens (exit codes, failure counts, row counts, file paths) in tool_result/observation blocks against claims in reasoning and final answers.","inputSchema":{"type":"object","properties":{"trace":{"type":"string","description":"Agent trace JSON/JSONL containing tool outputs"}},"required":["trace"]}},"#,
@@ -184,6 +196,18 @@ fn call_tool(id_str: &str, name: &str, args: Option<&JsonValue>) -> String {
                     "svg" => tool_ok(id_str, &render_scan_svg(&rep, width)),
                     other => tool_err(id_str, &format!("unsupported format '{other}'")),
                 },
+                Err(e) => tool_err(id_str, &e),
+            }
+        }
+        "inspect_session" => {
+            let path_str = args
+                .and_then(|a| a.get_str("transcript_path"))
+                .unwrap_or("");
+            if path_str.trim().is_empty() {
+                return tool_err(id_str, "transcript_path is required");
+            }
+            match thinkxray_core::inspect_session_path(&PathBuf::from(path_str)) {
+                Ok(diag) => tool_ok(id_str, &diag.to_json()),
                 Err(e) => tool_err(id_str, &e),
             }
         }

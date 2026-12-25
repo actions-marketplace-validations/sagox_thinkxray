@@ -7,10 +7,11 @@ use std::io::{self, IsTerminal, Read};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use thinkxray_core::json::{escape_json_str, parse_json};
 use thinkxray_core::share::{build_share_url, DEFAULT_PLAYGROUND_BASE};
 use thinkxray_core::{
-    analyze_str, diff_traces, render_scan_svg, render_timeline_svg, scan_local_sessions,
-    AgentFilter, ScanOptions,
+    analyze_str, diff_traces, inspect_session_path, render_scan_svg, render_timeline_svg,
+    scan_local_sessions, AgentFilter, ScanOptions,
 };
 
 use crate::render::{
@@ -25,7 +26,8 @@ fn print_help() {
         r#"thinkxray {VERSION} — Zero-config X-Ray for local coding-agent sessions & reasoning traces
 
 USAGE:
-  thinkxray scan [OPTIONS]                   Auto-scan ~/.claude, ~/.codex, ~/.gemini sessions (alias: local)
+  thinkxray scan [OPTIONS]                   Auto-scan ~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor (alias: local)
+  thinkxray hook [OPTIONS]                   Audit live Claude/Cursor Stop hook payload (reads stdin transcript_path)
   pbpaste | thinkxray                        Auto-detect piped trace & diagnose
   thinkxray [analyze] <file|-> [OPTIONS]     Inspect phases, overthinking tax, loops & grounding
   thinkxray timeline <file|-> [OPTIONS]      Render self-contained SVG timeline & loop heatmap
@@ -34,11 +36,14 @@ USAGE:
   thinkxray mcp                              Run offline MCP stdio server
   thinkxray completion <bash|zsh|fish>       Print shell completions
 
-SCAN OPTIONS:
+SCAN & HOOK OPTIONS:
   --dir <path>                               Override local session root directory
-  --agent <all|claude|codex|gemini>          Filter agent sessions (default: all)
+  --agent <all|claude|codex|gemini|opencode|cursor>
+                                             Filter agent sessions (default: all)
   --limit <N>                                Max top sessions to display (default: 10, 0 = all)
   --fail-on-waste                            Exit 2 if loops, duplicate reads, or high waste found
+  --transcript <path>                        hook: inspect transcript path directly instead of stdin JSON
+  --print-config                             hook: print ready-to-paste .claude/settings.json Stop hook
 
 SHARED / TRACE OPTIONS:
   --format <text|json|markdown|svg>          Output format (default: text)
@@ -86,6 +91,7 @@ fn run() -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "scan" | "local" => cmd_scan(&args[1..]),
+        "hook" => cmd_hook(&args[1..]),
         "analyze" => cmd_analyze(&args[1..]),
         "timeline" => cmd_timeline(&args[1..]),
         "diff" => cmd_diff(&args[1..]),
@@ -489,6 +495,148 @@ fn cmd_scan(args: &[String]) -> Result<ExitCode, String> {
     }
 }
 
+fn evaluate_hook_input(
+    transcript_override: Option<&PathBuf>,
+    raw_stdin: &str,
+) -> Result<thinkxray_core::SessionDiagnostic, String> {
+    if let Some(p) = transcript_override {
+        return inspect_session_path(p);
+    }
+    let trimmed = raw_stdin.trim();
+    if trimmed.is_empty() {
+        return Err(
+            "hook requires --transcript <path> or Claude/Cursor hook JSON on stdin".to_string(),
+        );
+    }
+    if let Ok(val) = parse_json(trimmed) {
+        if let Some(tp) = val
+            .get_str("transcript_path")
+            .or_else(|| val.get_str("session_path"))
+            .or_else(|| val.get_str("trace_path"))
+        {
+            return inspect_session_path(&PathBuf::from(tp));
+        }
+    }
+    Err(
+        "hook stdin JSON missing 'transcript_path' (pass --transcript <path> or pipe hook JSON)"
+            .to_string(),
+    )
+}
+
+fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
+    let mut transcript: Option<PathBuf> = None;
+    let mut format = "text".to_string();
+    let mut print_config = false;
+    let mut fail_on_waste = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--transcript" | "-t" => {
+                i += 1;
+                let p = args.get(i).ok_or("--transcript requires a file path")?;
+                transcript = Some(PathBuf::from(p));
+            }
+            "--format" | "-f" => {
+                i += 1;
+                format = args
+                    .get(i)
+                    .ok_or("--format requires a value")?
+                    .to_ascii_lowercase();
+            }
+            "--print-config" => print_config = true,
+            "--fail-on-waste" => fail_on_waste = true,
+            flag if flag.starts_with('-') => return Err(format!("unknown flag '{flag}'")),
+            pos => {
+                if transcript.is_none() {
+                    transcript = Some(PathBuf::from(pos));
+                } else {
+                    return Err(format!("unexpected argument '{pos}'"));
+                }
+            }
+        }
+        i += 1;
+    }
+
+    if print_config {
+        println!(
+            r#"{{
+  "hooks": {{
+    "Stop": [
+      {{
+        "hooks": [
+          {{
+            "type": "command",
+            "command": "thinkxray hook --format json"
+          }}
+        ]
+      }}
+    ]
+  }}
+}}"#
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let raw_stdin = if transcript.is_some() {
+        String::new()
+    } else {
+        let mut buf = String::new();
+        io::stdin()
+            .read_to_string(&mut buf)
+            .map_err(|e| format!("failed to read hook stdin: {e}"))?;
+        buf
+    };
+
+    let diag = evaluate_hook_input(transcript.as_ref(), &raw_stdin)?;
+    let flags = if diag.waste_flags.is_empty() {
+        "CLEAN".to_string()
+    } else {
+        diag.waste_flags.join(" ")
+    };
+    let summary = format!(
+        "thinkxray hook [{}] {} | ${:.4} (waste ${:.4}) | dup_reads={} | tax={:.1}% | {}",
+        diag.agent.as_str(),
+        diag.session_id,
+        diag.estimated_cost_usd,
+        diag.estimated_wasted_cost_usd,
+        diag.duplicate_reads_count,
+        diag.overthinking_tax_pct,
+        flags
+    );
+
+    match format.as_str() {
+        "json" => {
+            let block_fields = if fail_on_waste && diag.has_waste() {
+                format!(
+                    "\"continue\":false,\"decision\":\"block\",\"reason\":{},",
+                    escape_json_str(&summary)
+                )
+            } else {
+                "\"continue\":true,".to_string()
+            };
+            println!(
+                "{{{}\"systemMessage\":{},\"session\":{}}}",
+                block_fields,
+                escape_json_str(&summary),
+                diag.to_json()
+            );
+        }
+        "text" => println!("{summary}"),
+        other => {
+            return Err(format!(
+                "unsupported format '{other}' (expected text or json)"
+            ))
+        }
+    }
+
+    if fail_on_waste && diag.has_waste() {
+        Ok(ExitCode::from(2))
+    } else {
+        Ok(ExitCode::SUCCESS)
+    }
+}
+
 fn cmd_completion(args: &[String]) -> Result<ExitCode, String> {
     let shell = args
         .first()
@@ -499,9 +647,9 @@ fn cmd_completion(args: &[String]) -> Result<ExitCode, String> {
             r#"_thinkxray() {{
   local cur="${{COMP_WORDS[COMP_CWORD]}}"
   if [[ $COMP_CWORD -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "scan local analyze timeline diff check mcp completion help version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "scan local hook analyze timeline diff check mcp completion help version" -- "$cur") )
   else
-    COMPREPLY=( $(compgen -W "--dir --agent --limit --fail-on-waste --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "--dir --agent --limit --fail-on-waste --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version" -- "$cur") )
   fi
 }}
 complete -F _thinkxray thinkxray
@@ -509,15 +657,17 @@ complete -F _thinkxray thinkxray
         ),
         "zsh" => print!(
             r#"#compdef thinkxray
-_arguments '1:command:(scan local analyze timeline diff check mcp completion help version)' '*:option:(--dir --agent --limit --fail-on-waste --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version)'
+_arguments '1:command:(scan local hook analyze timeline diff check mcp completion help version)' '*:option:(--dir --agent --limit --fail-on-waste --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version)'
 "#
         ),
         "fish" => print!(
-            r#"complete -c thinkxray -n '__fish_use_subcommand' -a 'scan local analyze timeline diff check mcp completion help version'
+            r#"complete -c thinkxray -n '__fish_use_subcommand' -a 'scan local hook analyze timeline diff check mcp completion help version'
 complete -c thinkxray -l dir -s d -r
 complete -c thinkxray -l agent -s a -r
 complete -c thinkxray -l limit -s n -r
 complete -c thinkxray -l fail-on-waste
+complete -c thinkxray -l transcript -s t -r
+complete -c thinkxray -l print-config
 complete -c thinkxray -l format -s f -r
 complete -c thinkxray -l out -s o -r
 complete -c thinkxray -l width -r
@@ -576,6 +726,13 @@ mod tests {
         let svg_txt = fs::read_to_string(&out_svg).unwrap();
         assert!(svg_txt.starts_with("<svg "));
         assert!(!svg_txt.contains("<style"));
+
+        let hook_payload = format!(
+            "{{\"session_id\":\"s1\",\"transcript_path\":{},\"hook_event_name\":\"Stop\"}}",
+            escape_json_str(&claude_dir.join("s1.jsonl").to_string_lossy())
+        );
+        let hook_diag = evaluate_hook_input(None, &hook_payload).unwrap();
+        assert_eq!(hook_diag.duplicate_reads_count, 1);
 
         fs::remove_dir_all(&dir).ok();
     }

@@ -1,42 +1,37 @@
+EN | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) · [![skills.sh](https://img.shields.io/badge/skills.sh-thinkxray-blue)](https://skills.sh/sagox/thinkxray/thinkxray) [![CI](https://github.com/sagox/thinkxray/actions/workflows/ci.yml/badge.svg)](https://github.com/sagox/thinkxray/actions/workflows/ci.yml) [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-thinkxray-037013fd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-thinkxray-037013fd) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 # thinkxray
-[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-thinkxray-037013fd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-thinkxray-037013fd)
 
-**Zero-config local coding-agent session, token-burn & loop X-Ray (`~/.claude`, `~/.codex`, `~/.gemini`) — a 632 KB, zero-dependency, 100% offline Rust CLI, MCP server, and Rust-WASM playground.**
+**Zero-config coding-agent session, token-burn & loop X-Ray (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.opencode`, `~/.cursor`) + real-time Stop hooks — 648 KB, 0-crate, 100% offline Rust CLI, MCP 2.x server & Rust-WASM playground.**
 
-[Live Rust-WASM Playground](https://sagox.github.io/thinkxray/) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Agent Skill](skills/thinkxray/SKILL.md) · [Benchmark](bench/run_bench.sh)
+![thinkxray v0.3.0 — 5-agent local session scan, duplicate-read audit & Stop hook guard](docs/screenshots/hero.gif)
 
-![thinkxray scan — Local Coding-Agent Token-Burn & Loop X-Ray](docs/scan-preview.svg)
-
-No API keys. No SaaS log uploads. No Python/Node runtime. Run `thinkxray scan` once to auto-discover your existing **Claude Code** (`~/.claude/projects/**/*.jsonl`), **Codex CLI** (`~/.codex/sessions/**/*.jsonl`), and **Gemini / Antigravity** (`~/.gemini/**/*.json*`) sessions already on disk — exposing API spend, thinking-token share, prompt-cache hit rate, **blind duplicate file reads** (files re-read without intervening edits), **reasoning/tool loops**, and **tool-output grounding mismatches** in milliseconds.
-
-```console
-$ thinkxray scan
-thinkxray scan — 4 session(s) | est_cost: $1.3831 | avoidable_waste: $0.0784 (5.7%, ~11.3k tok) | dup_reads: 3 | loops: 2
-Tokens: total=1.05M (in=147.7k | out=38.1k | cache_read=840.0k | cache_write=27.0k | thinking=17.8k [46.7% share, 82.8% cache hit])
-Scanned roots (all): ~/.claude/projects, ~/.codex/sessions, ~/.gemini
-
-By Agent:
-  Claude Code          sessions=2   tokens=773.8k   think=1.6k    cost=$0.9657  waste=$0.0757  dups=2 loops=2
-  Codex CLI            sessions=1   tokens=234.5k   think=14.8k   cost=$0.3556  waste=$0.0028  dups=1 loops=0
-  Gemini / Antigravity sessions=1   tokens=45.9k    think=1.4k    cost=$0.0617  waste=$0.0000  dups=0 loops=0
-
-Top Token-Burning & Wasteful Sessions:
-  #1  [claude] api-gateway/sess-9f2a | claude-opus-4-5-20251101 | 545.8k tok (think 16.1%) | cache 89% | dup_reads=2 | tax=98.0% | $0.7850 (waste $0.0732) | LOOP(49x) RETRY-LOOP(1x) DUP-READ(2) OVERTHINK(98%)
-  #2  [claude] auth-core/sess-4c11   | claude-sonnet-4-5        | 228.0k tok (think 6.6%)  | cache 89% | dup_reads=0 | tax=100.0%| $0.1807 (waste $0.0025) | LOOP(20x) OVERTHINK(100%) UNGROUNDED(2)
-  #3  [codex]  sql-planner/rollout-8b3d | gpt-5-codex           | 234.5k tok (think 60.4%) | cache 64% | dup_reads=1 | tax=0.0%  | $0.3556 (waste $0.0028) | DUP-READ(1)
-  #4  [gemini] ui-kit/chat-21e0      | gemini-2.5-pro           | 45.9k tok  (think 66.7%) | cache 66% | dup_reads=0 | tax=0.0%  | $0.0617 (waste $0.0000) | CLEAN
-
-Blind / Duplicate File Read Hotspots (re-read without intervening edit):
-  - src/middleware/rate_limit.rs (2x extra reads, ~7.6k wasted tokens)
-  - src/cost_model.rs (1x extra reads, ~2.2k wasted tokens)
+```bash
+# 1. Zero-config scan across local Claude Code, Codex, Gemini, OpenCode & Cursor logs
+npx skills add sagox/thinkxray   # or: brew install sagox/tap/thinkxray
+thinkxray scan
 ```
+
+[Live Rust-WASM Playground](https://sagox.github.io/thinkxray/) · [Agent Skill](skills/thinkxray/SKILL.md) · [Benchmark Script](bench/run_bench.sh) · [Changelog](CHANGELOG.md)
+
+No API keys. No SaaS log uploads. No Python/Node runtime. Run `thinkxray scan` once to auto-discover **Claude Code** (`~/.claude/projects`), **Codex CLI** (`~/.codex/sessions`), **Gemini / Antigravity** (`~/.gemini`), **OpenCode** (`~/.local/share/opencode/storage`), and **Cursor Agent** (`~/.cursor/projects`) logs already on disk — exposing API spend, thinking share, prompt-cache hit rate, **blind duplicate file reads** (files re-read without intervening edits), **reasoning/tool loops**, and **tool-output grounding mismatches** in milliseconds.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/scan-preview.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/scan-preview.svg" />
+  <img alt="thinkxray scan — Local Coding-Agent Token-Burn & Loop X-Ray" src="docs/scan-preview.svg" width="100%" />
+</picture>
+
+### Live Browser Rust-WASM Playground (Drop `.jsonl` / `.json` in Browser RAM)
+
+![thinkxray Live Rust-WASM Session Scan & Trace Playground](docs/screenshots/studio-live.png)
 
 ---
 
 ## Install
 
 ```bash
-# Agent Skill (Claude Code, Codex, Cursor, OpenCode)
+# Agent Skill (Claude Code, Codex, Cursor, OpenCode, Antigravity)
 npx skills add sagox/thinkxray
 
 # Homebrew (macOS & Linux)
@@ -51,25 +46,35 @@ cargo install --git https://github.com/sagox/thinkxray
 
 ---
 
-## Five Surfaces, One Zero-Dependency Rust Core
+## Six Surfaces, One Zero-Dependency Rust Core
 
-### 1. Local Agent Session Scanner (`thinkxray scan` / `thinkxray local`)
+### 1. Local Multi-Agent Session Scanner (`thinkxray scan` / `thinkxray local`)
 
 ```bash
-# Scan ~/.claude, ~/.codex, ~/.gemini automatically
+# Scan ~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor automatically
 thinkxray scan
 
 # Filter by agent, cap top sessions, or export Markdown / JSON / SVG
-thinkxray scan --agent claude --limit 10 --format markdown
+thinkxray scan --agent opencode --limit 10 --format markdown
 thinkxray scan --dir ./archived-sessions --format svg --out scan-preview.svg
 
-# Fail CI / pre-push hooks (exit 2) if loops, blind duplicate reads, or high waste occur
+# Fail CI / pre-push hooks (exit 2) if loops, duplicate reads, or high waste occur
 thinkxray scan --fail-on-waste
 ```
 
-### 2. Trace Deep-Dive (`analyze`, `timeline`, `diff`, `check`)
+### 2. Real-Time Agent Stop Hook (`thinkxray hook`)
 
-Keep inspecting individual `<think>...</think>` blocks (DeepSeek, Qwen), OpenAI Chat/Responses JSON, Anthropic/Claude Code `.jsonl`, or Generic Agent traces:
+Catch blind duplicate file reads, reasoning loops, and ungrounded test claims **automatically at the end of every agent turn**:
+
+```bash
+# Print ready-to-paste .claude/settings.json Stop hook snippet
+thinkxray hook --print-config
+
+# Or inspect any live session transcript directly (exits 2 on waste when --fail-on-waste is set)
+thinkxray hook --transcript ~/.claude/projects/my-app/session.jsonl --format json --fail-on-waste
+```
+
+### 3. Trace Deep-Dive (`analyze`, `timeline`, `diff`, `check`)
 
 ![thinkxray Reasoning Phase Strip and Loop Heatmap](docs/timeline-preview.svg)
 
@@ -88,9 +93,9 @@ thinkxray diff fixtures/deepseek_loop.txt fixtures/deepseek_clean.txt --fail-on-
 thinkxray check fixtures/claude_agent_grounding.jsonl --fail-on-loop --max-overthinking 35 --require-grounded
 ```
 
-### 3. Offline MCP Server (`thinkxray mcp`) & Agent Skill
+### 4. Offline MCP 2.x Server (`thinkxray mcp`) & Multi-Harness Skill
 
-Give Claude Code, Codex, or Cursor zero-token self-auditing via `.mcp.json` (supports both newline-delimited and `Content-Length:` JSON-RPC 2.0 framing):
+Give Claude Code, Codex, Cursor, OpenCode, or Antigravity zero-token self-auditing via `.mcp.json` (supports MCP `2025-11-25` and `2024-11-05` over both newline-delimited and `Content-Length:` JSON-RPC 2.0):
 
 ```json
 {
@@ -104,21 +109,22 @@ Give Claude Code, Codex, or Cursor zero-token self-auditing via `.mcp.json` (sup
 ```
 
 Exposed MCP tools:
-- `scan_local_sessions` — Zero-config scan of `~/.claude`, `~/.codex`, `~/.gemini` (or `dir` override) returning token burn, estimated USD spend, thinking share %, blind duplicate file reads, loops, and grounding mismatches (`json`, `markdown`, `text`, or `svg`).
+- `scan_local_sessions` — Zero-config scan of `~/.claude`, `~/.codex`, `~/.gemini`, `~/.local/share/opencode`, and `~/.cursor` (or `dir` override) returning token burn, USD spend, thinking share %, blind duplicate file reads, loops, and grounding mismatches (`json`, `markdown`, `text`, or `svg`).
+- `inspect_session` — Inspect a single session `.jsonl`/`.json` transcript file for cost, duplicate reads, loops, grounding bugs, and remediation steps.
 - `analyze_reasoning_trace` — Structural phase segmentation, Overthinking Tax %, 5-gram oscillation loops, truncation detection, and tool-output grounding checks.
 - `diff_reasoning_traces` — Before/after token, Overthinking Tax, backtrack, loop, and grounding comparison.
 - `verify_tool_grounding` — Deterministic cross-check of exit codes, failure counts, row counts, and file paths between `tool_result` blocks and final answers.
 - `render_timeline_svg` — Self-contained SVG Reasoning Phase Strip and Loop Heatmap.
 
-### 4. Zero-Upload Rust-WASM Playground
+### 5. Zero-Upload Rust-WASM Playground
 
-Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to inspect traces strictly inside browser memory (`CSP: connect-src 'self'`). Share traces via `#trace=` URL fragment without touching a server.
+Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to drop local `.jsonl`/`.json` transcripts or inspect traces strictly inside browser memory (`CSP: connect-src 'self'`). Share traces via `#trace=` URL fragment without touching a server.
 
-### 5. Snapshot-Based GitHub Action (`sagox/thinkxray@v0.2.0`)
+### 6. Snapshot-Based GitHub Action (`sagox/thinkxray@v0.3.0`)
 
 ```yaml
 - name: Check agent trace grounding and overthinking
-  uses: sagox/thinkxray@v0.2.0
+  uses: sagox/thinkxray@v0.3.0
   with:
     trace-path: artifacts/agent-trace.jsonl
     fail-on-loop: "true"
@@ -128,13 +134,13 @@ Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to
 
 ---
 
-## Measured Throughput (`./bench/run_bench.sh 1000` on Xeon @ 2.10 GHz)
+## Measured Throughput (`./bench/run_bench.sh 1000` on Xeon @ 2.30 GHz)
 
 | Workload | Latency / Trace | Throughput | API Cost | Dependencies |
 |---|---:|---:|---:|---:|
-| DeepSeek / Qwen `<think>` loop audit | **0.47 ms** | **2,116 traces/s** | **$0.00** | 0 crates (`632 KB`) |
-| Claude Code `.jsonl` tool-grounding check | **0.31 ms** | **3,193 traces/s** | **$0.00** | 0 crates (`632 KB`) |
-| OpenAI Responses `reasoning.summary` | **0.17 ms** | **5,829 traces/s** | **$0.00** | 0 crates (`632 KB`) |
+| DeepSeek / Qwen `<think>` loop audit | **0.93 ms** | **1,077 traces/s** | **$0.00** | 0 crates (`648 KB`) |
+| Claude Code `.jsonl` tool-grounding check | **0.66 ms** | **1,510 traces/s** | **$0.00** | 0 crates (`648 KB`) |
+| OpenAI Responses `reasoning.summary` | **0.50 ms** | **2,018 traces/s** | **$0.00** | 0 crates (`648 KB`) |
 
 ---
 
@@ -142,25 +148,27 @@ Open [https://sagox.github.io/thinkxray/](https://sagox.github.io/thinkxray/) to
 
 | Model Family | Input / 1M | Output / 1M | Cache Read / 1M | Cache Write / 1M |
 |---|---:|---:|---:|---:|
-| Claude Opus 4.5+ | $5.00 | $25.00 | $0.50 | $6.25 |
+| Claude Opus 4.5+ / 5 | $5.00 | $25.00 | $0.50 | $6.25 |
 | Claude Opus 4 / 3 | $15.00 | $75.00 | $1.50 | $18.75 |
 | Claude Sonnet 3.5–4.6 | $3.00 | $15.00 | $0.30 | $3.75 |
 | Claude Haiku 4.5 | $1.00 | $5.00 | $0.10 | $1.25 |
+| GPT-5.2 / GPT-6 | $1.75 | $14.00 | $0.175 | - |
 | GPT-5 / Codex | $1.25 | $10.00 | $0.125 | - |
-| Codex Mini / o4-mini | $1.10 | $4.40 | $0.275 | - |
-| Gemini Pro (2.5 / 3) | $1.25 | $10.00 | $0.31 | - |
-| Gemini Flash (2.5 / 3) | $0.30 | $2.50 | $0.075 | - |
+| Gemini Pro (2.5–4) | $1.25 | $10.00 | $0.31 | - |
+| Gemini Flash (2.5–4) | $0.30 | $2.50 | $0.075 | - |
+| DeepSeek R1 / V3–V4 | $0.55 | $2.19 | $0.14 | - |
+| Qwen 3 / QwQ | $0.40 | $1.20 | $0.10 | - |
 
 ### Limitations & Non-Goals
 
 1. **Estimated API costs:** Local cost figures use the static model-family table above (not live billing APIs) and reflect standard API rates rather than flat-rate subscription plans.
 2. **Lexical heuristics, not semantic evaluation:** Phase segmentation, convergence detection, and `overthinking_tax_pct` rely on English discourse pivot markers (`Wait`, `Actually`, `Therefore`), sliding 5-gram repetition, and Jaccard similarity (`>= 0.72`).
-3. **Estimated token counts when omitted:** Provider-reported token fields (`message.usage`, `token_count`, `usageMetadata`) are used verbatim when present; otherwise `chars / 4` approximation is used to stay zero-dependency.
+3. **Estimated token counts when omitted:** Provider-reported token fields (`message.usage`, `token_count`, `usageMetadata`, OpenCode `tokens`) are used verbatim when present; otherwise `chars / 4` approximation is used to stay zero-dependency.
 4. **OpenAI raw CoT redaction:** Encrypted `reasoning.encrypted_content` cannot be inspected; `thinkxray` flags `REDACTED_COT` and analyzes visible summaries and tool calls/outputs.
 
 ---
 
-**Related Local-First Tools:** [readme-visual-skill](https://github.com/sagox/readme-visual-skill) (auto-generate architecture & flow SVGs for READMEs) · [devpad](https://github.com/sagox/devpad) (offline Rust-WASM developer scratchpad & JWT/JSON/MCP inspector) · [planpeek](https://github.com/sagox/planpeek) (zero-DB-credential Postgres `EXPLAIN` analyzer & plan-diff MCP).
+**Related Local-First Tools:** [readme-visual-skill](https://github.com/sagox/readme-visual-skill) (zero-DSL architecture & flow SVGs + 6-archetype README transforms) · [devpad](https://github.com/sagox/devpad) (offline Go-WASM developer workbench & MCP/SSE/JWT inspector) · [planpeek](https://github.com/sagox/planpeek) (zero-DB-credential SQL migration & Postgres `EXPLAIN` flamegraph MCP).
 
 ## License
 
