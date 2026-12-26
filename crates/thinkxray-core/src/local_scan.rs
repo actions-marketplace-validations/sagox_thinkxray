@@ -16,6 +16,8 @@ pub enum AgentKind {
     Claude,
     Codex,
     Gemini,
+    OpenCode,
+    Cursor,
 }
 
 impl AgentKind {
@@ -24,6 +26,8 @@ impl AgentKind {
             AgentKind::Claude => "claude",
             AgentKind::Codex => "codex",
             AgentKind::Gemini => "gemini",
+            AgentKind::OpenCode => "opencode",
+            AgentKind::Cursor => "cursor",
         }
     }
 
@@ -32,6 +36,8 @@ impl AgentKind {
             AgentKind::Claude => "Claude Code",
             AgentKind::Codex => "Codex CLI",
             AgentKind::Gemini => "Gemini / Antigravity",
+            AgentKind::OpenCode => "OpenCode",
+            AgentKind::Cursor => "Cursor Agent",
         }
     }
 }
@@ -42,6 +48,8 @@ pub enum AgentFilter {
     Claude,
     Codex,
     Gemini,
+    OpenCode,
+    Cursor,
 }
 
 impl AgentFilter {
@@ -51,8 +59,10 @@ impl AgentFilter {
             "claude" | "claude-code" => Ok(AgentFilter::Claude),
             "codex" | "codex-cli" => Ok(AgentFilter::Codex),
             "gemini" | "antigravity" => Ok(AgentFilter::Gemini),
+            "opencode" | "open-code" => Ok(AgentFilter::OpenCode),
+            "cursor" | "cursor-agent" => Ok(AgentFilter::Cursor),
             other => Err(format!(
-                "unsupported --agent '{other}' (expected all, claude, codex, or gemini)"
+                "unsupported --agent '{other}' (expected all, claude, codex, gemini, opencode, or cursor)"
             )),
         }
     }
@@ -63,6 +73,8 @@ impl AgentFilter {
             AgentFilter::Claude => "claude",
             AgentFilter::Codex => "codex",
             AgentFilter::Gemini => "gemini",
+            AgentFilter::OpenCode => "opencode",
+            AgentFilter::Cursor => "cursor",
         }
     }
 
@@ -72,6 +84,8 @@ impl AgentFilter {
             AgentFilter::Claude => agent == AgentKind::Claude,
             AgentFilter::Codex => agent == AgentKind::Codex,
             AgentFilter::Gemini => agent == AgentKind::Gemini,
+            AgentFilter::OpenCode => agent == AgentKind::OpenCode,
+            AgentFilter::Cursor => agent == AgentKind::Cursor,
         }
     }
 }
@@ -110,6 +124,8 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
         || m.contains("opus-4.6")
         || m.contains("4-5-opus")
         || m.contains("4-6-opus")
+        || m.contains("opus-5")
+        || m.contains("opus 5")
     {
         return ModelPricing {
             family: "Claude Opus 4.5+",
@@ -155,6 +171,24 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             cache_write_per_m: 1.00,
         };
     }
+    if m.contains("deepseek") {
+        return ModelPricing {
+            family: "DeepSeek R1 / V3-V4",
+            input_per_m: 0.55,
+            output_per_m: 2.19,
+            cache_read_per_m: 0.14,
+            cache_write_per_m: 0.0,
+        };
+    }
+    if m.contains("qwen") || m.contains("qwq") {
+        return ModelPricing {
+            family: "Qwen 3 / QwQ",
+            input_per_m: 0.40,
+            output_per_m: 1.20,
+            cache_read_per_m: 0.10,
+            cache_write_per_m: 0.0,
+        };
+    }
     if m.contains("codex-mini")
         || m.contains("gpt-5-mini")
         || m.contains("gpt-5-nano")
@@ -167,6 +201,15 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             input_per_m: 1.10,
             output_per_m: 4.40,
             cache_read_per_m: 0.275,
+            cache_write_per_m: 0.0,
+        };
+    }
+    if m.contains("gpt-5.2") || m.contains("gpt-6") {
+        return ModelPricing {
+            family: "GPT-5.2 / GPT-6",
+            input_per_m: 1.75,
+            output_per_m: 14.0,
+            cache_read_per_m: 0.175,
             cache_write_per_m: 0.0,
         };
     }
@@ -206,9 +249,10 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             cache_write_per_m: 0.0,
         };
     }
-    if m.contains("gemini") {
+    if m.contains("gemini") || m.contains("neon") || m.contains("hydrogen") || m.contains("helium")
+    {
         return ModelPricing {
-            family: "Gemini Pro",
+            family: "Gemini Pro (2.5–4)",
             input_per_m: 1.25,
             output_per_m: 10.0,
             cache_read_per_m: 0.31,
@@ -217,7 +261,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
     }
 
     match fallback_agent {
-        AgentKind::Claude => ModelPricing {
+        AgentKind::Claude | AgentKind::OpenCode | AgentKind::Cursor => ModelPricing {
             family: "Claude Sonnet (default)",
             input_per_m: 3.0,
             output_per_m: 15.0,
@@ -455,7 +499,7 @@ impl ScanReport {
 
         format!(
             concat!(
-                "{{\"schema_version\":\"0.2.0\",\"scanned_roots\":[{}],\"agent_filter\":{},",
+                "{{\"schema_version\":\"0.3.0\",\"scanned_roots\":[{}],\"agent_filter\":{},",
                 "\"sessions_scanned\":{},\"skipped_files\":{},",
                 "\"totals\":{{\"input_tokens\":{},\"output_tokens\":{},\"cache_read_tokens\":{},",
                 "\"cache_write_tokens\":{},\"thinking_tokens\":{},\"total_tokens\":{},",
@@ -526,6 +570,26 @@ pub fn scan_local_sessions(options: &ScanOptions) -> Result<ScanReport, String> 
                 roots.push(p);
             }
         }
+        if options.agent.matches(AgentKind::OpenCode) {
+            let p1 = home
+                .join(".local")
+                .join("share")
+                .join("opencode")
+                .join("storage");
+            if p1.is_dir() {
+                roots.push(p1);
+            }
+            let p2 = home.join(".opencode");
+            if p2.is_dir() {
+                roots.push(p2);
+            }
+        }
+        if options.agent.matches(AgentKind::Cursor) {
+            let p = home.join(".cursor").join("projects");
+            if p.is_dir() {
+                roots.push(p);
+            }
+        }
     }
 
     let mut files: Vec<PathBuf> = Vec::new();
@@ -545,6 +609,111 @@ pub fn scan_local_sessions(options: &ScanOptions) -> Result<ScanReport, String> 
         }
     }
 
+    let root_strings: Vec<String> = roots
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    Ok(aggregate_scan_report(
+        root_strings,
+        options.agent,
+        options.limit,
+        skipped_files,
+        sessions,
+    ))
+}
+
+/// Inspect a single session file on disk (used by `thinkxray hook` and MCP).
+pub fn inspect_session_path(path: &Path) -> Result<SessionDiagnostic, String> {
+    if !path.exists() {
+        return Err(format!(
+            "session transcript does not exist: {}",
+            path.display()
+        ));
+    }
+    let content = fs::read_to_string(path)
+        .map_err(|e| format!("failed to read '{}': {e}", path.display()))?;
+    inspect_session_content(&path.to_string_lossy(), &content, AgentFilter::All).ok_or_else(|| {
+        format!(
+            "could not parse coding-agent session transcript: {}",
+            path.display()
+        )
+    })
+}
+
+/// Pure in-memory multi-session scanner (zero filesystem calls — WASM-safe).
+pub fn scan_in_memory_sessions(
+    entries: &[(&str, &str)],
+    agent: AgentFilter,
+    limit: usize,
+) -> ScanReport {
+    let mut sessions: Vec<SessionDiagnostic> = Vec::new();
+    let mut skipped_files = 0usize;
+    for (name, content) in entries {
+        match inspect_session_content(name, content, agent) {
+            Some(diag) => sessions.push(diag),
+            None => skipped_files += 1,
+        }
+    }
+    aggregate_scan_report(
+        vec!["browser://memory".to_string()],
+        agent,
+        limit,
+        skipped_files,
+        sessions,
+    )
+}
+
+/// Scans either a JSON array of `[{"name":"...","content":"..."}]` or a single raw session transcript.
+pub fn scan_bundle_json(
+    bundle_str: &str,
+    agent: AgentFilter,
+    limit: usize,
+) -> Result<ScanReport, String> {
+    let trimmed = bundle_str.trim();
+    if trimmed.is_empty() {
+        return Err("empty session bundle input".to_string());
+    }
+    if trimmed.starts_with('[') {
+        let val = parse_json(trimmed).map_err(|e| format!("invalid session bundle JSON: {e}"))?;
+        let arr = val
+            .as_array()
+            .ok_or_else(|| "expected JSON array of {name, content} objects".to_string())?;
+        let mut owned: Vec<(String, String)> = Vec::with_capacity(arr.len());
+        for (idx, item) in arr.iter().enumerate() {
+            let name = item
+                .get_str("name")
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("session-{idx}.jsonl"));
+            let content = item
+                .get_str("content")
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| to_json_string(item));
+            owned.push((name, content));
+        }
+        let refs: Vec<(&str, &str)> = owned
+            .iter()
+            .map(|(n, c)| (n.as_str(), c.as_str()))
+            .collect();
+        return Ok(scan_in_memory_sessions(&refs, agent, limit));
+    }
+
+    let report = scan_in_memory_sessions(&[("session.jsonl", trimmed)], agent, limit);
+    if report.sessions_scanned == 0 {
+        return Err(
+            "could not detect a Claude Code, Codex, Gemini, OpenCode, or Cursor session in input"
+                .to_string(),
+        );
+    }
+    Ok(report)
+}
+
+fn aggregate_scan_report(
+    scanned_roots: Vec<String>,
+    agent_filter: AgentFilter,
+    limit: usize,
+    skipped_files: usize,
+    mut sessions: Vec<SessionDiagnostic>,
+) -> ScanReport {
     let mut total_input_tokens = 0u64;
     let mut total_output_tokens = 0u64;
     let mut total_cache_read_tokens = 0u64;
@@ -638,12 +807,8 @@ pub fn scan_local_sessions(options: &ScanOptions) -> Result<ScanReport, String> 
     });
 
     let sessions_scanned = sessions.len();
-    let limit = if options.limit == 0 {
-        sessions.len()
-    } else {
-        options.limit
-    };
-    sessions.truncate(limit);
+    let effective_limit = if limit == 0 { sessions.len() } else { limit };
+    sessions.truncate(effective_limit);
 
     let mut duplicate_read_hotspots: Vec<DuplicateReadHotspot> = global_dup_map
         .into_iter()
@@ -675,12 +840,9 @@ pub fn scan_local_sessions(options: &ScanOptions) -> Result<ScanReport, String> 
         &duplicate_read_hotspots,
     );
 
-    Ok(ScanReport {
-        scanned_roots: roots
-            .into_iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect(),
-        agent_filter: options.agent,
+    ScanReport {
+        scanned_roots,
+        agent_filter,
         sessions_scanned,
         skipped_files,
         total_input_tokens,
@@ -702,7 +864,7 @@ pub fn scan_local_sessions(options: &ScanOptions) -> Result<ScanReport, String> 
         top_sessions: sessions,
         duplicate_read_hotspots,
         recommendations,
-    })
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -721,7 +883,7 @@ fn build_aggregate_recommendations(
     let mut recs = Vec::new();
     if sessions_scanned == 0 {
         recs.push(
-            "No local Claude Code (~/.claude), Codex (~/.codex), or Gemini (~/.gemini) sessions found. Run with `--dir <PATH>` to inspect archived logs or exported fixtures.".to_string(),
+            "No local Claude Code (~/.claude), Codex (~/.codex), Gemini (~/.gemini), OpenCode (~/.local/share/opencode), or Cursor (~/.cursor) sessions found. Run with `--dir <PATH>` to inspect archived logs.".to_string(),
         );
         return recs;
     }
@@ -885,12 +1047,21 @@ struct SessionAccumulator {
 
 fn inspect_session_file(path: &Path, filter: AgentFilter) -> Option<SessionDiagnostic> {
     let content = fs::read_to_string(path).ok()?;
+    inspect_session_content(&path.to_string_lossy(), &content, filter)
+}
+
+fn inspect_session_content(
+    name_or_path: &str,
+    content: &str,
+    filter: AgentFilter,
+) -> Option<SessionDiagnostic> {
     let trimmed = content.trim();
     if trimmed.is_empty() {
         return None;
     }
 
-    let path_lower = path.to_string_lossy().to_ascii_lowercase();
+    let path = Path::new(name_or_path);
+    let path_lower = name_or_path.to_ascii_lowercase();
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -908,6 +1079,8 @@ fn inspect_session_file(path: &Path, filter: AgentFilter) -> Option<SessionDiagn
             AgentKind::Gemini => parse_gemini_json_session(&val, path)?,
             AgentKind::Codex => parse_codex_values(&[val], path)?,
             AgentKind::Claude => parse_claude_values(&[val], path)?,
+            AgentKind::OpenCode => parse_opencode_json_session(&val, path)?,
+            AgentKind::Cursor => parse_claude_values(&[val], path)?,
         };
         (agent, acc)
     } else {
@@ -929,9 +1102,10 @@ fn inspect_session_file(path: &Path, filter: AgentFilter) -> Option<SessionDiagn
             return None;
         }
         let acc = match agent {
-            AgentKind::Claude => parse_claude_values(&values, path)?,
+            AgentKind::Claude | AgentKind::Cursor => parse_claude_values(&values, path)?,
             AgentKind::Codex => parse_codex_values(&values, path)?,
             AgentKind::Gemini => parse_gemini_jsonl_values(&values, path)?,
+            AgentKind::OpenCode => parse_opencode_jsonl_values(&values, path)?,
         };
         (agent, acc)
     };
@@ -943,6 +1117,8 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
     let mut claude_score = 0usize;
     let mut codex_score = 0usize;
     let mut gemini_score = 0usize;
+    let mut opencode_score = 0usize;
+    let mut cursor_score = 0usize;
 
     if path_lower.contains(".claude") {
         claude_score += 2;
@@ -952,6 +1128,12 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
     }
     if path_lower.contains(".gemini") || path_lower.contains("jetski") {
         gemini_score += 2;
+    }
+    if path_lower.contains("opencode") {
+        opencode_score += 4;
+    }
+    if path_lower.contains(".cursor") || path_lower.contains("agent-transcripts") {
+        cursor_score += 5;
     }
 
     for v in values.iter().take(40) {
@@ -969,8 +1151,20 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
         ) {
             codex_score += 3;
         }
+        if matches!(typ, "step_finish" | "step-finish" | "tool_use")
+            && (v.get("part").is_some() || v.get("sessionID").is_some())
+        {
+            opencode_score += 4;
+        }
+        if v.get_str("providerID").is_some() || v.get_str("modelID").is_some() {
+            opencode_score += 3;
+        }
         if matches!(typ, "assistant" | "user" | "tool_result") && v.get("message").is_some() {
-            claude_score += 3;
+            if cursor_score > 0 {
+                cursor_score += 2;
+            } else {
+                claude_score += 3;
+            }
         }
         if let Some(msg) = v.get("message") {
             if msg.get("usage").is_some() {
@@ -991,9 +1185,10 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
             .get_str("model")
             .or_else(|| v.get("message").and_then(|m| m.get_str("model")))
             .or_else(|| v.get("payload").and_then(|p| p.get_str("model")))
+            .or_else(|| v.get_str("modelID"))
         {
             let ml = model.to_ascii_lowercase();
-            if ml.contains("claude") {
+            if ml.contains("claude") && cursor_score == 0 && opencode_score == 0 {
                 claude_score += 3;
             } else if ml.contains("codex")
                 || ml.contains("gpt-")
@@ -1011,6 +1206,8 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
         (AgentKind::Claude, claude_score),
         (AgentKind::Codex, codex_score),
         (AgentKind::Gemini, gemini_score),
+        (AgentKind::OpenCode, opencode_score),
+        (AgentKind::Cursor, cursor_score),
     ]
     .into_iter()
     .max_by_key(|(_, s)| *s)?;
@@ -1023,6 +1220,16 @@ fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKin
 }
 
 fn detect_json_agent(val: &JsonValue, path_lower: &str) -> Option<AgentKind> {
+    if path_lower.contains(".cursor") || path_lower.contains("agent-transcripts") {
+        return Some(AgentKind::Cursor);
+    }
+    if path_lower.contains("opencode")
+        || val.get("providerID").is_some()
+        || val.get("modelID").is_some()
+        || val.get("info").and_then(|i| i.get("modelID")).is_some()
+    {
+        return Some(AgentKind::OpenCode);
+    }
     if val.get("candidates").is_some()
         || val.get("usageMetadata").is_some()
         || val.get("projectHash").is_some()
@@ -1030,6 +1237,12 @@ fn detect_json_agent(val: &JsonValue, path_lower: &str) -> Option<AgentKind> {
         return Some(AgentKind::Gemini);
     }
     if let Some(msgs) = val.get("messages").and_then(|m| m.as_array()) {
+        let has_opencode = msgs.iter().any(|m| {
+            m.get("info").and_then(|i| i.get("modelID")).is_some() || m.get_str("modelID").is_some()
+        });
+        if has_opencode {
+            return Some(AgentKind::OpenCode);
+        }
         let has_gemini = msgs.iter().any(|m| {
             m.get_str("type") == Some("gemini")
                 || m.get("thoughts").is_some()
@@ -1052,13 +1265,26 @@ fn detect_json_agent(val: &JsonValue, path_lower: &str) -> Option<AgentKind> {
             return Some(AgentKind::Gemini);
         }
     }
-    if val.get("output").and_then(|v| v.as_array()).is_some() && path_lower.contains("codex") {
+    if val.get("output").and_then(|v| v.as_array()).is_some()
+        && (path_lower.contains("codex")
+            || val.get_str("object") == Some("response")
+            || val.get("usage").is_some())
+    {
         return Some(AgentKind::Codex);
     }
     if path_lower.contains("gemini")
         && (val.get("messages").is_some() || val.get("turns").is_some())
     {
         return Some(AgentKind::Gemini);
+    }
+    if val.get("message").is_some()
+        && (path_lower.contains(".claude")
+            || matches!(
+                val.get_str("type"),
+                Some("assistant" | "user" | "tool_result")
+            ))
+    {
+        return Some(AgentKind::Claude);
     }
     None
 }
@@ -2046,6 +2272,275 @@ fn extract_json_text(val: Option<&JsonValue>) -> String {
     to_json_string(v)
 }
 
+fn parse_opencode_json_session(val: &JsonValue, path: &Path) -> Option<SessionAccumulator> {
+    let info = val.get("info").unwrap_or(val);
+    let mut acc = SessionAccumulator {
+        session_id: info
+            .get_str("id")
+            .or_else(|| val.get_str("sessionID"))
+            .or_else(|| val.get_str("sessionId"))
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| default_session_id(path)),
+        project: project_from_path_or_cwd(
+            info.get_str("cwd")
+                .or_else(|| info.get("path").and_then(|p| p.get_str("cwd")))
+                .or_else(|| val.get_str("cwd")),
+            path,
+        ),
+        ..Default::default()
+    };
+    if let Some(m) = info
+        .get_str("modelID")
+        .or_else(|| info.get_str("model"))
+        .or_else(|| val.get_str("modelID"))
+        .or_else(|| val.get_str("model"))
+    {
+        acc.model = m.to_string();
+    }
+
+    if let Some(msgs) = val.get("messages").and_then(|v| v.as_array()) {
+        for msg in msgs {
+            ingest_opencode_entry(&mut acc, msg);
+        }
+    } else if let Some(parts) = val.get("parts").and_then(|v| v.as_array()) {
+        acc.turns += 1;
+        for part in parts {
+            ingest_opencode_part(&mut acc, part, "assistant");
+        }
+    } else {
+        ingest_opencode_entry(&mut acc, val);
+    }
+
+    if let Some(tok) = info.get("tokens").or_else(|| val.get("tokens")) {
+        ingest_opencode_tokens(&mut acc, tok);
+    }
+
+    if acc.turns == 0
+        && acc.input_tokens == 0
+        && acc.output_tokens == 0
+        && acc.cache_read_tokens == 0
+        && acc.tool_calls.is_empty()
+        && acc.reasoning_segments.is_empty()
+        && acc.answer_parts.is_empty()
+    {
+        return None;
+    }
+    if acc.model.is_empty() {
+        acc.model = "claude-sonnet-4-5".to_string();
+    }
+    Some(acc)
+}
+
+fn parse_opencode_jsonl_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumulator> {
+    let mut acc = SessionAccumulator {
+        session_id: default_session_id(path),
+        project: project_from_path_or_cwd(None, path),
+        ..Default::default()
+    };
+    for v in values {
+        if let Some(sid) = v.get_str("sessionID").or_else(|| v.get_str("sessionId")) {
+            if !sid.is_empty() {
+                acc.session_id = sid.to_string();
+            }
+        }
+        if let Some(m) = v
+            .get_str("modelID")
+            .or_else(|| v.get_str("model"))
+            .or_else(|| v.get("info").and_then(|i| i.get_str("modelID")))
+        {
+            if !m.is_empty() {
+                acc.model = m.to_string();
+            }
+        }
+        if let Some(part) = v.get("part") {
+            if v.get_str("type") == Some("step_finish") || v.get_str("type") == Some("step-finish")
+            {
+                if let Some(tok) = part.get("tokens") {
+                    ingest_opencode_tokens(&mut acc, tok);
+                }
+            } else {
+                if acc.turns == 0 {
+                    acc.turns = 1;
+                }
+                ingest_opencode_part(&mut acc, part, "assistant");
+            }
+        } else {
+            ingest_opencode_entry(&mut acc, v);
+        }
+    }
+
+    if acc.turns == 0
+        && acc.input_tokens == 0
+        && acc.output_tokens == 0
+        && acc.cache_read_tokens == 0
+        && acc.tool_calls.is_empty()
+        && acc.reasoning_segments.is_empty()
+        && acc.answer_parts.is_empty()
+    {
+        return None;
+    }
+    if acc.model.is_empty() {
+        acc.model = "claude-sonnet-4-5".to_string();
+    }
+    Some(acc)
+}
+
+fn ingest_opencode_entry(acc: &mut SessionAccumulator, item: &JsonValue) {
+    let info = item.get("info").unwrap_or(item);
+    if let Some(m) = info.get_str("modelID").or_else(|| info.get_str("model")) {
+        if !m.is_empty() {
+            acc.model = m.to_string();
+        }
+    }
+    if let Some(cwd) = info
+        .get_str("cwd")
+        .or_else(|| info.get("path").and_then(|p| p.get_str("cwd")))
+    {
+        acc.project = project_from_path_or_cwd(Some(cwd), Path::new(&acc.session_id));
+    }
+    let role = info.get_str("role").unwrap_or("assistant");
+    if role != "user" {
+        acc.turns += 1;
+    }
+    if let Some(tok) = info.get("tokens") {
+        ingest_opencode_tokens(acc, tok);
+    }
+    if let Some(parts) = item.get("parts").and_then(|v| v.as_array()) {
+        for part in parts {
+            ingest_opencode_part(acc, part, role);
+        }
+    } else if let Some(txt) = item.get_str("text").or_else(|| item.get_str("content")) {
+        let t = txt.trim();
+        if !t.is_empty() {
+            if role == "user" {
+                acc.user_prompts.push(t.to_string());
+            } else {
+                acc.answer_parts.push(t.to_string());
+            }
+        }
+    }
+}
+
+fn ingest_opencode_part(acc: &mut SessionAccumulator, part: &JsonValue, role: &str) {
+    let turn = acc.turns.max(1);
+    let typ = part.get_str("type").unwrap_or("");
+    match typ {
+        "reasoning" | "thinking" => {
+            if let Some(txt) = part.get_str("text").or_else(|| part.get_str("thinking")) {
+                let t = txt.trim();
+                if !t.is_empty() {
+                    acc.reasoning_segments.push(ReasoningSegment {
+                        turn,
+                        text: t.to_string(),
+                        redacted: false,
+                    });
+                }
+            }
+        }
+        "tool" | "tool_use" => {
+            let name = part
+                .get_str("tool")
+                .or_else(|| part.get_str("name"))
+                .unwrap_or("tool")
+                .to_string();
+            let id = part
+                .get_str("callID")
+                .or_else(|| part.get_str("id"))
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("oc_tool_{}", acc.tool_calls.len() + 1));
+            let state = part.get("state");
+            let raw_input = state
+                .and_then(|s| s.get("input"))
+                .or_else(|| part.get("input"))
+                .cloned();
+            let args_str = raw_input.as_ref().map(to_json_string).unwrap_or_default();
+            acc.tool_names.insert(id.clone(), name.clone());
+            acc.tool_calls.push(ToolCallRecord {
+                turn,
+                id: id.clone(),
+                name: name.clone(),
+                input_excerpt: clip_excerpt(&args_str, 160),
+            });
+            acc.tool_metas.push(ToolCallMeta {
+                id: id.clone(),
+                name: name.clone(),
+                raw_input,
+                args_str,
+            });
+            if let Some(out) = state
+                .and_then(|s| s.get("output"))
+                .or_else(|| part.get("output"))
+            {
+                let out_txt = extract_json_text(Some(out));
+                let is_err = state
+                    .and_then(|s| s.get_str("status"))
+                    .map(|s| s.eq_ignore_ascii_case("error"))
+                    .unwrap_or(false);
+                if !out_txt.is_empty() {
+                    acc.tool_results.push(ToolResultRecord {
+                        turn,
+                        tool_use_id: id,
+                        tool_name: name,
+                        content: out_txt,
+                        is_error: is_err,
+                    });
+                }
+            }
+        }
+        "text" => {
+            if let Some(txt) = part.get_str("text") {
+                let t = txt.trim();
+                if !t.is_empty() {
+                    if role == "user" {
+                        acc.user_prompts.push(t.to_string());
+                    } else {
+                        acc.answer_parts.push(t.to_string());
+                    }
+                }
+            }
+        }
+        "step-finish" | "step_finish" => {
+            if let Some(tok) = part.get("tokens") {
+                ingest_opencode_tokens(acc, tok);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn ingest_opencode_tokens(acc: &mut SessionAccumulator, tok: &JsonValue) {
+    let inp = tok
+        .get_u64("input")
+        .or_else(|| tok.get_u64("input_tokens"))
+        .unwrap_or(0);
+    let out = tok
+        .get_u64("output")
+        .or_else(|| tok.get_u64("output_tokens"))
+        .unwrap_or(0);
+    let reas = tok
+        .get_u64("reasoning")
+        .or_else(|| tok.get_u64("reasoning_tokens"))
+        .unwrap_or(0);
+    let cache_read = tok
+        .get("cache")
+        .and_then(|c| c.get_u64("read"))
+        .or_else(|| tok.get_u64("cache_read"))
+        .unwrap_or(0);
+    let cache_write = tok
+        .get("cache")
+        .and_then(|c| c.get_u64("write"))
+        .or_else(|| tok.get_u64("cache_write"))
+        .unwrap_or(0);
+    acc.input_tokens += inp;
+    acc.output_tokens += out;
+    acc.cache_read_tokens += cache_read;
+    acc.cache_write_tokens += cache_write;
+    if reas > 0 {
+        let prev = acc.reported_thinking_tokens.unwrap_or(0);
+        acc.reported_thinking_tokens = Some(prev + reas);
+    }
+}
+
 fn finalize_session(
     agent: AgentKind,
     path: &Path,
@@ -2058,9 +2553,9 @@ fn finalize_session(
     };
 
     let format = match agent {
-        AgentKind::Claude => TraceFormat::ClaudeCodeJsonl,
+        AgentKind::Claude | AgentKind::Cursor => TraceFormat::ClaudeCodeJsonl,
         AgentKind::Codex => TraceFormat::OpenAiResponses,
-        AgentKind::Gemini => TraceFormat::GenericTrace,
+        AgentKind::Gemini | AgentKind::OpenCode => TraceFormat::GenericTrace,
     };
 
     let parsed = ParsedTrace {
@@ -2451,7 +2946,7 @@ pub fn render_scan_svg(report: &ScanReport, width: u32) -> String {
     ));
     out.push('\n');
     let root_label = if report.scanned_roots.is_empty() {
-        "~/.claude · ~/.codex · ~/.gemini".to_string()
+        "~/.claude · ~/.codex · ~/.gemini · ~/.opencode · ~/.cursor".to_string()
     } else {
         let home_str = resolve_home_dir().map(|h| h.to_string_lossy().into_owned());
         let formatted: Vec<String> = report
@@ -2743,6 +3238,8 @@ fn agent_color(agent: AgentKind) -> &'static str {
         AgentKind::Claude => "#c084fc",
         AgentKind::Codex => "#4ecdc4",
         AgentKind::Gemini => "#7dd3fc",
+        AgentKind::OpenCode => "#f7b267",
+        AgentKind::Cursor => "#86efac",
     }
 }
 
@@ -2904,6 +3401,77 @@ mod tests {
         assert_eq!(codex_only.top_sessions[0].agent, AgentKind::Codex);
         assert_eq!(codex_only.top_sessions[0].input_tokens, 4000);
         assert_eq!(codex_only.top_sessions[0].cache_read_tokens, 6000);
+
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn scans_opencode_cursor_and_in_memory_bundles() {
+        let root = make_temp_dir("opencode_cursor");
+
+        let oc_dir = root
+            .join(".local")
+            .join("share")
+            .join("opencode")
+            .join("storage");
+        fs::create_dir_all(&oc_dir).unwrap();
+        let oc_json = r#"{
+          "info": {
+            "id": "oc-sess-1",
+            "cwd": "/work/edge-proxy",
+            "modelID": "deepseek-v4",
+            "tokens": {"input": 8000, "output": 1200, "reasoning": 400, "cache": {"read": 12000, "write": 0}}
+          },
+          "parts": [
+            {"type": "reasoning", "text": "Inspecting proxy config."},
+            {"type": "tool", "callID": "oc1", "tool": "read", "state": {"status": "completed", "input": {"file_path": "src/proxy.rs"}, "output": "pub fn serve() {}"}},
+            {"type": "tool", "callID": "oc2", "tool": "read", "state": {"status": "completed", "input": {"file_path": "src/proxy.rs"}, "output": "pub fn serve() {}"}},
+            {"type": "text", "text": "Proxy checked."}
+          ]
+        }"#;
+        fs::write(oc_dir.join("oc-sess-1.json"), oc_json).unwrap();
+
+        let cursor_dir = root
+            .join(".cursor")
+            .join("projects")
+            .join("demo")
+            .join("agent-transcripts");
+        fs::create_dir_all(&cursor_dir).unwrap();
+        let cursor_jsonl = concat!(
+            r#"{"type":"user","sessionId":"cur-01","cwd":"/work/demo","message":{"role":"user","content":"Check Cargo.toml"}}"#,
+            "\n",
+            r#"{"type":"assistant","sessionId":"cur-01","message":{"id":"cm1","model":"claude-sonnet-4-6","role":"assistant","usage":{"input_tokens":1500,"output_tokens":320,"cache_read_input_tokens":6000},"content":[{"type":"text","text":"Cargo.toml looks valid."}]}}"#
+        );
+        fs::write(cursor_dir.join("cur-01.jsonl"), cursor_jsonl).unwrap();
+
+        let rep = scan_local_sessions(&ScanOptions {
+            root_dir: Some(root.clone()),
+            agent: AgentFilter::All,
+            limit: 10,
+        })
+        .unwrap();
+        assert_eq!(rep.sessions_scanned, 2);
+        assert_eq!(rep.total_duplicate_reads, 1);
+        assert!(rep.by_agent.iter().any(|a| a.agent == AgentKind::OpenCode));
+        assert!(rep.by_agent.iter().any(|a| a.agent == AgentKind::Cursor));
+
+        // Verify inspect_session_path for hook integration
+        let single = inspect_session_path(&oc_dir.join("oc-sess-1.json")).unwrap();
+        assert_eq!(single.agent, AgentKind::OpenCode);
+        assert_eq!(single.pricing_family, "DeepSeek R1 / V3-V4");
+        assert_eq!(single.duplicate_reads_count, 1);
+
+        // Verify pure in-memory scan_bundle_json for WASM
+        let bundle = format!(
+            "[{{\"name\":{},\"content\":{}}},{{\"name\":{},\"content\":{}}}]",
+            escape_json_str("opencode/oc-sess-1.json"),
+            escape_json_str(oc_json),
+            escape_json_str(".cursor/agent-transcripts/cur-01.jsonl"),
+            escape_json_str(cursor_jsonl),
+        );
+        let mem_rep = scan_bundle_json(&bundle, AgentFilter::All, 10).unwrap();
+        assert_eq!(mem_rep.sessions_scanned, 2);
+        assert_eq!(mem_rep.total_duplicate_reads, 1);
 
         fs::remove_dir_all(&root).ok();
     }

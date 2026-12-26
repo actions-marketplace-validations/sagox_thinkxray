@@ -2,6 +2,16 @@
 
 All notable changes to `thinkxray` are documented in this file.
 
+## [0.3.0] - 2026-12-25
+
+### Added
+- **5-Harness Auto-Discovery (`OpenCode` + `Cursor`):** Expanded `thinkxray scan` (`--agent claude|codex|gemini|opencode|cursor|all`) to auto-discover OpenCode (`~/.local/share/opencode/storage`, `~/.opencode`) and Cursor Agent (`~/.cursor/projects`) transcripts alongside Claude Code, Codex CLI, and Gemini / Antigravity.
+- **Real-Time Stop Hook (`thinkxray hook`):** Reads Claude Code / Cursor hook stdin JSON (`transcript_path`) or `--transcript <PATH>` in `< 2 ms`, emits `--format json` (`systemMessage` + optional `decision: "block"` with `--fail-on-waste`), and prints copy-paste `.claude/settings.json` config via `--print-config`.
+- **Browser Rust-WASM Session Scan & Dropzone:** Added pure in-memory `scan_in_memory_sessions` / `scan_bundle_json` in `thinkxray-core` plus `scan_session_bundle` and `render_scan_card` WASM exports, powering the new **Session Scan** tab and local `.jsonl`/`.json` drag-and-drop analyzer in `web/`.
+- **MCP 2.x & `inspect_session` Tool:** Added MCP `2025-11-25` protocol negotiation and a dedicated `inspect_session` tool in `thinkxray mcp`.
+- **Frontier Model Pricing:** Added DeepSeek R1/V3/V4, Qwen 3/QwQ, GPT-5.2/GPT-6, and Gemini 2.5–4 pricing bands.
+- **Multi-Harness Packaging & Visual Proof:** Added `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `mcp_config.json`, animated `docs/screenshots/hero.gif`, `docs/screenshots/studio-live.png`, `docs/screenshots/social-preview.png`, and `cargo-zigbuild` Darwin release builds.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

@@ -15,7 +15,8 @@
     </div>
     <div class="actions">
       <div class="mode-switch" role="tablist" aria-label="Mode">
-        <button id="mode-analyze" class="tab active" type="button">Analyze &amp; Timeline</button>
+        <button id="mode-scan" class="tab active" type="button">Session Scan</button>
+        <button id="mode-analyze" class="tab" type="button">Analyze &amp; Timeline</button>
         <button id="mode-diff" class="tab" type="button">Before / After Diff</button>
       </div>
       <button id="btn-share" class="btn secondary" type="button" title="Copy #trace= URL fragment (never touches a server)">Copy #trace= Link</button>
@@ -27,19 +28,22 @@
   <main class="container">
     <section class="presets">
       <span class="label">Presets:</span>
+      <button class="chip" type="button" data-preset="local-scan-bundle">Multi-Agent Scan (Claude + Codex + Gemini + OpenCode)</button>
       <button class="chip" type="button" data-preset="deepseek-loop">DeepSeek Overthinking Loop</button>
       <button class="chip" type="button" data-preset="deepseek-diff">Before vs After Diff</button>
       <button class="chip" type="button" data-preset="claude-grounding">Claude Agent Tool-Grounding Bug</button>
       <button class="chip" type="button" data-preset="openai-summary">OpenAI Reasoning Summary</button>
+      <label class="chip upload-chip" for="file-picker">Drop / Select .jsonl or .json</label>
+      <input id="file-picker" class="hidden" type="file" multiple accept=".jsonl,.json,.txt" />
     </section>
 
     <section class="input-grid" id="input-grid">
-      <div class="panel">
+      <div class="panel" id="primary-panel">
         <div class="panel-head">
-          <h2 id="primary-input-title">Paste Agent Session or Trace (Claude Code JSONL, OpenAI/Codex, Raw &lt;think&gt;, or Generic JSON)</h2>
+          <h2 id="primary-input-title">Session Bundle or Drop Local Files (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor)</h2>
           <span class="hint">100% local in browser RAM · CLI: thinkxray scan</span>
         </div>
-        <textarea id="trace-input" spellcheck="false" placeholder="Paste Claude Code .jsonl session, DeepSeek/Qwen <think>...</think>, OpenAI Chat/Responses JSON, or Generic Agent Trace JSON..."></textarea>
+        <textarea id="trace-input" spellcheck="false" placeholder="Drop local .jsonl/.json files here, or paste Claude Code .jsonl, Codex rollout, OpenCode JSON, DeepSeek <think>, or OpenAI Responses JSON..."></textarea>
       </div>
       <div class="panel hidden" id="diff-panel">
         <div class="panel-head">
@@ -54,7 +58,7 @@
 
     <section class="panel" id="timeline-panel">
       <div class="panel-head">
-        <h2>Reasoning Phase Strip &amp; Loop Heatmap</h2>
+        <h2 id="visual-panel-title">Local Coding-Agent Token-Burn &amp; Waste X-Ray</h2>
         <div class="head-actions">
           <button id="btn-download-svg" class="btn secondary small" type="button">Download SVG</button>
         </div>
@@ -65,13 +69,13 @@
     <section class="results-grid">
       <div class="panel">
         <div class="panel-head">
-          <h2>Diagnostics &amp; Tool-Output Grounding</h2>
+          <h2 id="left-list-title">Recommendations &amp; Grounding</h2>
         </div>
         <div id="diagnostics-list" class="list"></div>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <h2>Reasoning Steps &amp; Loops</h2>
+          <h2 id="right-list-title">Sessions &amp; Reasoning Steps</h2>
         </div>
         <div id="steps-list" class="list"></div>
       </div>
@@ -79,7 +83,7 @@
   </main>
 
   <footer class="footer">
-    <span>thinkxray runs the exact Rust core compiled to WebAssembly. Zero LLM calls, zero telemetry, zero uploads.</span>
+    <span>thinkxray v0.3.0 runs pure Rust std compiled to WebAssembly. Zero LLM calls, zero telemetry, zero uploads.</span>
     <span><a href="https://github.com/sagox/thinkxray#limitations--non-goals" target="_blank" rel="noopener noreferrer">Limitations &amp; Non-Goals</a></span>
   </footer>
 

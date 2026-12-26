@@ -7,12 +7,12 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/sagox/thinkxray"
 homepage = "https://sagox.github.io/thinkxray/"
-description = "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini) & reasoning traces: token burn, duplicate file reads, loops & grounding"
+description = "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor), Stop hooks & reasoning traces: token burn, duplicate file reads, loops & grounding"
 
 [profile.release]
 opt-level = "z"

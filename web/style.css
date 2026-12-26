@@ -159,6 +159,17 @@ body {
   color: var(--accent);
 }
 
+.upload-chip {
+  border-style: dashed;
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.panel.dragover {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px rgba(78, 205, 196, 0.25);
+}
+
 .input-grid {
   display: grid;
   grid-template-columns: 1fr;

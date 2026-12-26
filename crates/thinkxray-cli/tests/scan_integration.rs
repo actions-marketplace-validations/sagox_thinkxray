@@ -257,3 +257,73 @@ fn integration_backward_compatible_subcommands_work() {
         .unwrap();
     assert_eq!(check.status.code(), Some(2));
 }
+
+#[test]
+fn integration_hook_and_mcp_inspect_session() {
+    let root = temp_fixture_root("hook_mcp");
+    populate_multi_agent_fixtures(&root);
+
+    let cfg = Command::new(bin_path())
+        .args(["hook", "--print-config"])
+        .output()
+        .unwrap();
+    assert!(cfg.status.success());
+    let cfg_txt = String::from_utf8(cfg.stdout).unwrap();
+    assert!(cfg_txt.contains("thinkxray hook --format json"));
+
+    let transcript = root
+        .join(".claude")
+        .join("projects")
+        .join("billing-api")
+        .join("cc-billing-01.jsonl");
+    let hook_stdin = format!(
+        "{{\"session_id\":\"cc-billing-01\",\"transcript_path\":{},\"hook_event_name\":\"Stop\"}}",
+        thinkxray_core::json::escape_json_str(&transcript.to_string_lossy())
+    );
+    let mut hook_child = Command::new(bin_path())
+        .args(["hook", "--format", "json", "--fail-on-waste"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    hook_child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(hook_stdin.as_bytes())
+        .unwrap();
+    let hook_out = hook_child.wait_with_output().unwrap();
+    assert_eq!(hook_out.status.code(), Some(2));
+    let hook_json = String::from_utf8(hook_out.stdout).unwrap();
+    assert!(hook_json.contains("\"decision\":\"block\""));
+    assert!(hook_json.contains("\"systemMessage\""));
+    assert!(hook_json.contains("cc-billing-01"));
+
+    // MCP 2.x initialize + inspect_session
+    let reqs = format!(
+        concat!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{{\"protocolVersion\":\"2025-11-25\"}}}}\n",
+            "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{{\"name\":\"inspect_session\",\"arguments\":{{\"transcript_path\":{}}}}}}}\n"
+        ),
+        thinkxray_core::json::escape_json_str(&transcript.to_string_lossy())
+    );
+    let mut mcp_child = Command::new(bin_path())
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    mcp_child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(reqs.as_bytes())
+        .unwrap();
+    let mcp_out = mcp_child.wait_with_output().unwrap();
+    assert!(mcp_out.status.success());
+    let mcp_txt = String::from_utf8(mcp_out.stdout).unwrap();
+    assert!(mcp_txt.contains("\"protocolVersion\":\"2025-11-25\""));
+    assert!(mcp_txt.contains("\\\"duplicate_reads_count\\\":1"));
+
+    fs::remove_dir_all(&root).ok();
+}
