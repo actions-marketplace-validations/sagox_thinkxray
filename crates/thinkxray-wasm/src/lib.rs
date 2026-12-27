@@ -157,6 +157,29 @@ pub unsafe extern "C" fn render_scan_card(ptr: *const u8, len: usize, width: u32
     }
 }
 
+/// Reconstructs per-turn tool calls, duplicate reads, reasoning steps, and cache drops for a single session.
+/// Returns 0 on success (JSON stored in result buffer), 1 on error.
+/// # Safety
+/// `ptr` must point to `len` valid UTF-8 bytes.
+#[no_mangle]
+pub unsafe extern "C" fn inspect_session_detail(ptr: *const u8, len: usize) -> u32 {
+    let slice = std::slice::from_raw_parts(ptr, len);
+    let Ok(input) = std::str::from_utf8(slice) else {
+        set_result(b"invalid UTF-8 input".to_vec());
+        return 1;
+    };
+    match thinkxray_core::inspect_session_detail_from_str("session.jsonl", input) {
+        Some(json) => {
+            set_result(json.into_bytes());
+            0
+        }
+        None => {
+            set_result(b"could not parse coding-agent session transcript".to_vec());
+            1
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,7 +214,11 @@ mod tests {
 
     #[test]
     fn wasm_scan_bundle_and_card_work() {
-        let bundle = r#"[{"name":".claude/projects/demo/s1.jsonl","content":"{\"type\":\"assistant\",\"sessionId\":\"s1\",\"message\":{\"id\":\"m1\",\"model\":\"claude-sonnet-4-5\",\"role\":\"assistant\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":200,\"cache_read_input_tokens\":5000},\"content\":[{\"type\":\"tool_use\",\"id\":\"u1\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/lib.rs\"}},{\"type\":\"tool_use\",\"id\":\"u2\",\"name\":\"Read\",\"input\":{\"file_path\":\"src/lib.rs\"}}]}}"}]"#;
+        let single = r#"{"type":"assistant","sessionId":"s1","message":{"id":"m1","model":"claude-sonnet-4-5","role":"assistant","usage":{"input_tokens":1000,"output_tokens":200,"cache_read_input_tokens":5000},"content":[{"type":"tool_use","id":"u1","name":"Read","input":{"file_path":"src/lib.rs"}},{"type":"tool_use","id":"u2","name":"Read","input":{"file_path":"src/lib.rs"}}]}}"#;
+        let bundle = format!(
+            r#"[{{"name":".claude/projects/demo/s1.jsonl","content":"{}"}}]"#,
+            single.replace('"', "\\\"")
+        );
         let ptr = alloc(bundle.len());
         unsafe {
             std::ptr::copy_nonoverlapping(bundle.as_ptr(), ptr, bundle.len());
@@ -211,6 +238,19 @@ mod tests {
                     .unwrap();
             assert!(svg_out.starts_with("<svg "));
             assert!(!svg_out.contains("<style"));
+        }
+
+        let s_ptr = alloc(single.len());
+        unsafe {
+            std::ptr::copy_nonoverlapping(single.as_ptr(), s_ptr, single.len());
+            let rc_det = inspect_session_detail(s_ptr, single.len());
+            dealloc(s_ptr, single.len());
+            assert_eq!(rc_det, 0);
+            let det_out =
+                std::str::from_utf8(std::slice::from_raw_parts(result_ptr(), result_len()))
+                    .unwrap();
+            assert!(det_out.contains("\"tool_events\":["));
+            assert!(det_out.contains("\"is_duplicate\":true"));
         }
     }
 }

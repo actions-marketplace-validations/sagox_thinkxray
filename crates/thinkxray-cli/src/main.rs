@@ -1,13 +1,15 @@
 mod mcp;
 mod render;
+mod ui;
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use thinkxray_core::json::{escape_json_str, parse_json};
+use thinkxray_core::json::{escape_json_str, parse_json, JsonValue};
 use thinkxray_core::share::{build_share_url, DEFAULT_PLAYGROUND_BASE};
 use thinkxray_core::{
     analyze_str, diff_traces, inspect_session_path, render_scan_svg, render_timeline_svg,
@@ -26,7 +28,9 @@ fn print_help() {
         r#"thinkxray {VERSION} — Zero-config X-Ray for local coding-agent sessions & reasoning traces
 
 USAGE:
+  thinkxray ui [OPTIONS]                     Launch local 127.0.0.1 dashboard pre-loaded with local sessions
   thinkxray scan [OPTIONS]                   Auto-scan ~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor (alias: local)
+  thinkxray hook install [OPTIONS]           Wire Stop hook into ~/.claude/settings.json or ~/.cursor/hooks.json
   thinkxray hook [OPTIONS]                   Audit live Claude/Cursor Stop hook payload (reads stdin transcript_path)
   pbpaste | thinkxray                        Auto-detect piped trace & diagnose
   thinkxray [analyze] <file|-> [OPTIONS]     Inspect phases, overthinking tax, loops & grounding
@@ -36,12 +40,18 @@ USAGE:
   thinkxray mcp                              Run offline MCP stdio server
   thinkxray completion <bash|zsh|fish>       Print shell completions
 
-SCAN & HOOK OPTIONS:
+UI, SCAN & HOOK OPTIONS:
+  --port <N>                                 ui: loopback HTTP port (default: 7891)
+  --no-open                                  ui: print URL without launching browser
   --dir <path>                               Override local session root directory
   --agent <all|claude|codex|gemini|opencode|cursor>
                                              Filter agent sessions (default: all)
   --limit <N>                                Max top sessions to display (default: 10, 0 = all)
-  --fail-on-waste                            Exit 2 if loops, duplicate reads, or high waste found
+  --fail-on-waste                            Exit 2 if loops, duplicate reads, cache drops, or high waste found
+  --target <claude|cursor|all>               hook install: target harness (default: claude)
+  --project                                  hook install: write .claude/settings.json in CWD instead of $HOME
+  --dry-run                                  hook install: print updated config without writing disk
+  --uninstall                                hook install: remove thinkxray Stop hook cleanly
   --transcript <path>                        hook: inspect transcript path directly instead of stdin JSON
   --print-config                             hook: print ready-to-paste .claude/settings.json Stop hook
 
@@ -90,6 +100,7 @@ fn run() -> Result<ExitCode, String> {
             println!("thinkxray {VERSION}");
             Ok(ExitCode::SUCCESS)
         }
+        "ui" => ui::cmd_ui(&args[1..]),
         "scan" | "local" => cmd_scan(&args[1..]),
         "hook" => cmd_hook(&args[1..]),
         "analyze" => cmd_analyze(&args[1..]),
@@ -524,6 +535,10 @@ fn evaluate_hook_input(
 }
 
 fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
+    if args.first().map(|s| s.as_str()) == Some("install") {
+        return cmd_hook_install(&args[1..]);
+    }
+
     let mut transcript: Option<PathBuf> = None;
     let mut format = "text".to_string();
     let mut print_config = false;
@@ -559,6 +574,11 @@ fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
     }
 
     if print_config {
+        let cmd = if fail_on_waste {
+            "thinkxray hook --format json --fail-on-waste"
+        } else {
+            "thinkxray hook --format json"
+        };
         println!(
             r#"{{
   "hooks": {{
@@ -567,7 +587,7 @@ fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
         "hooks": [
           {{
             "type": "command",
-            "command": "thinkxray hook --format json"
+            "command": "{cmd}"
           }}
         ]
       }}
@@ -595,12 +615,13 @@ fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
         diag.waste_flags.join(" ")
     };
     let summary = format!(
-        "thinkxray hook [{}] {} | ${:.4} (waste ${:.4}) | dup_reads={} | tax={:.1}% | {}",
+        "thinkxray hook [{}] {} | ${:.4} (waste ${:.4}) | dup_reads={} | cache_drops={} | tax={:.1}% | {}",
         diag.agent.as_str(),
         diag.session_id,
         diag.estimated_cost_usd,
         diag.estimated_wasted_cost_usd,
         diag.duplicate_reads_count,
+        diag.cache_collapse_count,
         diag.overthinking_tax_pct,
         flags
     );
@@ -637,6 +658,294 @@ fn cmd_hook(args: &[String]) -> Result<ExitCode, String> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HookTarget {
+    Claude,
+    Cursor,
+    All,
+}
+
+fn cmd_hook_install(args: &[String]) -> Result<ExitCode, String> {
+    let mut target = HookTarget::Claude;
+    let mut project_scope = false;
+    let mut fail_on_waste = false;
+    let mut dry_run = false;
+    let mut uninstall = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => {
+                i += 1;
+                let t = args
+                    .get(i)
+                    .ok_or("--target requires claude, cursor, or all")?
+                    .to_ascii_lowercase();
+                target = match t.as_str() {
+                    "claude" | "claude-code" => HookTarget::Claude,
+                    "cursor" => HookTarget::Cursor,
+                    "all" => HookTarget::All,
+                    other => {
+                        return Err(format!(
+                            "unsupported --target '{other}' (expected claude, cursor, or all)"
+                        ))
+                    }
+                };
+            }
+            "--project" => project_scope = true,
+            "--global" => project_scope = false,
+            "--fail-on-waste" => fail_on_waste = true,
+            "--dry-run" => dry_run = true,
+            "--uninstall" => uninstall = true,
+            flag => return Err(format!("unknown flag '{flag}'")),
+        }
+        i += 1;
+    }
+
+    let base_dir = if project_scope {
+        env::current_dir().map_err(|e| format!("failed to resolve CWD: {e}"))?
+    } else {
+        env::var_os("HOME")
+            .or_else(|| env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+            .ok_or_else(|| "could not determine $HOME; pass --project".to_string())?
+    };
+
+    let hook_cmd = if fail_on_waste {
+        "thinkxray hook --format json --fail-on-waste"
+    } else {
+        "thinkxray hook --format json"
+    };
+
+    if matches!(target, HookTarget::Claude | HookTarget::All) {
+        let path = base_dir.join(".claude").join("settings.json");
+        let (status, rendered) = apply_claude_hook_config(&path, hook_cmd, uninstall, dry_run)?;
+        println!("[claude] {}: {status}", path.display());
+        if dry_run {
+            println!("{rendered}");
+        }
+    }
+
+    if matches!(target, HookTarget::Cursor | HookTarget::All) {
+        let path = base_dir.join(".cursor").join("hooks.json");
+        let (status, rendered) = apply_cursor_hook_config(&path, hook_cmd, uninstall, dry_run)?;
+        println!("[cursor] {}: {status}", path.display());
+        if dry_run {
+            println!("{rendered}");
+        }
+    }
+
+    Ok(ExitCode::SUCCESS)
+}
+
+fn read_json_object_or_empty(path: &Path) -> Result<BTreeMap<String, JsonValue>, String> {
+    if !path.exists() {
+        return Ok(BTreeMap::new());
+    }
+    let raw =
+        fs::read_to_string(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+    if raw.trim().is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let val = parse_json(&raw).map_err(|e| format!("invalid JSON in {}: {e}", path.display()))?;
+    match val {
+        JsonValue::Object(map) => Ok(map),
+        _ => Err(format!(
+            "expected JSON object at root of {}",
+            path.display()
+        )),
+    }
+}
+
+fn is_thinkxray_hook_obj(v: &JsonValue) -> bool {
+    if let Some(cmd) = v.get_str("command") {
+        if cmd.contains("thinkxray hook") {
+            return true;
+        }
+    }
+    if let Some(inner) = v.get("hooks").and_then(|h| h.as_array()) {
+        return inner.iter().any(is_thinkxray_hook_obj);
+    }
+    false
+}
+
+fn apply_claude_hook_config(
+    path: &Path,
+    hook_cmd: &str,
+    uninstall: bool,
+    dry_run: bool,
+) -> Result<(&'static str, String), String> {
+    let mut root = read_json_object_or_empty(path)?;
+    let mut hooks_map = match root.remove("hooks") {
+        Some(JsonValue::Object(m)) => m,
+        Some(_) => return Err(format!("expected 'hooks' object in {}", path.display())),
+        None => BTreeMap::new(),
+    };
+    let mut stop_arr = match hooks_map.remove("Stop") {
+        Some(JsonValue::Array(a)) => a,
+        Some(_) => return Err(format!("expected 'hooks.Stop' array in {}", path.display())),
+        None => Vec::new(),
+    };
+
+    let had_entry = stop_arr.iter().any(is_thinkxray_hook_obj);
+    stop_arr.retain(|item| !is_thinkxray_hook_obj(item));
+
+    let status = if uninstall {
+        if !stop_arr.is_empty() {
+            hooks_map.insert("Stop".to_string(), JsonValue::Array(stop_arr));
+        }
+        if !hooks_map.is_empty() {
+            root.insert("hooks".to_string(), JsonValue::Object(hooks_map));
+        }
+        if had_entry {
+            "removed"
+        } else {
+            "not present"
+        }
+    } else {
+        let mut leaf = BTreeMap::new();
+        leaf.insert("type".to_string(), JsonValue::String("command".to_string()));
+        leaf.insert(
+            "command".to_string(),
+            JsonValue::String(hook_cmd.to_string()),
+        );
+        let mut wrapper = BTreeMap::new();
+        wrapper.insert(
+            "hooks".to_string(),
+            JsonValue::Array(vec![JsonValue::Object(leaf)]),
+        );
+        stop_arr.push(JsonValue::Object(wrapper));
+        hooks_map.insert("Stop".to_string(), JsonValue::Array(stop_arr));
+        root.insert("hooks".to_string(), JsonValue::Object(hooks_map));
+        if had_entry {
+            "updated"
+        } else {
+            "installed"
+        }
+    };
+
+    let rendered = format!("{}\n", format_pretty_json(&JsonValue::Object(root), 0));
+    if !dry_run {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
+        }
+        fs::write(path, rendered.as_bytes())
+            .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+    }
+    Ok((status, rendered))
+}
+
+fn apply_cursor_hook_config(
+    path: &Path,
+    hook_cmd: &str,
+    uninstall: bool,
+    dry_run: bool,
+) -> Result<(&'static str, String), String> {
+    let mut root = read_json_object_or_empty(path)?;
+    if !root.contains_key("version") {
+        root.insert("version".to_string(), JsonValue::Number(1.0));
+    }
+    let mut hooks_map = match root.remove("hooks") {
+        Some(JsonValue::Object(m)) => m,
+        Some(_) => return Err(format!("expected 'hooks' object in {}", path.display())),
+        None => BTreeMap::new(),
+    };
+    let mut stop_arr = match hooks_map.remove("stop") {
+        Some(JsonValue::Array(a)) => a,
+        Some(_) => return Err(format!("expected 'hooks.stop' array in {}", path.display())),
+        None => Vec::new(),
+    };
+
+    let had_entry = stop_arr.iter().any(is_thinkxray_hook_obj);
+    stop_arr.retain(|item| !is_thinkxray_hook_obj(item));
+
+    let status = if uninstall {
+        if !stop_arr.is_empty() {
+            hooks_map.insert("stop".to_string(), JsonValue::Array(stop_arr));
+        }
+        if !hooks_map.is_empty() {
+            root.insert("hooks".to_string(), JsonValue::Object(hooks_map));
+        }
+        if had_entry {
+            "removed"
+        } else {
+            "not present"
+        }
+    } else {
+        let mut leaf = BTreeMap::new();
+        leaf.insert(
+            "command".to_string(),
+            JsonValue::String(hook_cmd.to_string()),
+        );
+        stop_arr.push(JsonValue::Object(leaf));
+        hooks_map.insert("stop".to_string(), JsonValue::Array(stop_arr));
+        root.insert("hooks".to_string(), JsonValue::Object(hooks_map));
+        if had_entry {
+            "updated"
+        } else {
+            "installed"
+        }
+    };
+
+    let rendered = format!("{}\n", format_pretty_json(&JsonValue::Object(root), 0));
+    if !dry_run {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
+        }
+        fs::write(path, rendered.as_bytes())
+            .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+    }
+    Ok((status, rendered))
+}
+
+fn format_pretty_json(val: &JsonValue, indent: usize) -> String {
+    let pad = "  ".repeat(indent);
+    let inner_pad = "  ".repeat(indent + 1);
+    match val {
+        JsonValue::Null => "null".to_string(),
+        JsonValue::Bool(b) => b.to_string(),
+        JsonValue::Number(n) => {
+            if n.fract() == 0.0 && *n >= (i64::MIN as f64) && *n <= (i64::MAX as f64) {
+                format!("{}", *n as i64)
+            } else {
+                n.to_string()
+            }
+        }
+        JsonValue::String(s) => escape_json_str(s),
+        JsonValue::Array(arr) => {
+            if arr.is_empty() {
+                "[]".to_string()
+            } else {
+                let items: Vec<String> = arr
+                    .iter()
+                    .map(|v| format!("{inner_pad}{}", format_pretty_json(v, indent + 1)))
+                    .collect();
+                format!("[\n{}\n{pad}]", items.join(",\n"))
+            }
+        }
+        JsonValue::Object(map) => {
+            if map.is_empty() {
+                "{}".to_string()
+            } else {
+                let items: Vec<String> = map
+                    .iter()
+                    .map(|(k, v)| {
+                        format!(
+                            "{inner_pad}{}: {}",
+                            escape_json_str(k),
+                            format_pretty_json(v, indent + 1)
+                        )
+                    })
+                    .collect();
+                format!("{{\n{}\n{pad}}}", items.join(",\n"))
+            }
+        }
+    }
+}
+
 fn cmd_completion(args: &[String]) -> Result<ExitCode, String> {
     let shell = args
         .first()
@@ -647,9 +956,9 @@ fn cmd_completion(args: &[String]) -> Result<ExitCode, String> {
             r#"_thinkxray() {{
   local cur="${{COMP_WORDS[COMP_CWORD]}}"
   if [[ $COMP_CWORD -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "scan local hook analyze timeline diff check mcp completion help version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "ui scan local hook analyze timeline diff check mcp completion help version" -- "$cur") )
   else
-    COMPREPLY=( $(compgen -W "--dir --agent --limit --fail-on-waste --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "--port --no-open --dir --agent --limit --fail-on-waste --target --project --dry-run --uninstall --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version" -- "$cur") )
   fi
 }}
 complete -F _thinkxray thinkxray
@@ -657,15 +966,21 @@ complete -F _thinkxray thinkxray
         ),
         "zsh" => print!(
             r#"#compdef thinkxray
-_arguments '1:command:(scan local hook analyze timeline diff check mcp completion help version)' '*:option:(--dir --agent --limit --fail-on-waste --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version)'
+_arguments '1:command:(ui scan local hook analyze timeline diff check mcp completion help version)' '*:option:(--port --no-open --dir --agent --limit --fail-on-waste --target --project --dry-run --uninstall --transcript --print-config --format --out --width --share-url --fail-on-regression --fail-on-loop --max-overthinking --max-backtracks --require-grounded --help --version)'
 "#
         ),
         "fish" => print!(
-            r#"complete -c thinkxray -n '__fish_use_subcommand' -a 'scan local hook analyze timeline diff check mcp completion help version'
+            r#"complete -c thinkxray -n '__fish_use_subcommand' -a 'ui scan local hook analyze timeline diff check mcp completion help version'
+complete -c thinkxray -l port -s p -r
+complete -c thinkxray -l no-open
 complete -c thinkxray -l dir -s d -r
 complete -c thinkxray -l agent -s a -r
 complete -c thinkxray -l limit -s n -r
 complete -c thinkxray -l fail-on-waste
+complete -c thinkxray -l target -r
+complete -c thinkxray -l project
+complete -c thinkxray -l dry-run
+complete -c thinkxray -l uninstall
 complete -c thinkxray -l transcript -s t -r
 complete -c thinkxray -l print-config
 complete -c thinkxray -l format -s f -r
@@ -733,6 +1048,74 @@ mod tests {
         );
         let hook_diag = evaluate_hook_input(None, &hook_payload).unwrap();
         assert_eq!(hook_diag.duplicate_reads_count, 1);
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn hook_install_preserves_existing_settings_and_uninstalls_cleanly() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = env::temp_dir().join(format!("thinkxray_hook_inst_{nanos}"));
+        let claude_dir = dir.join(".claude");
+        fs::create_dir_all(&claude_dir).unwrap();
+        let claude_cfg = claude_dir.join("settings.json");
+        fs::write(
+            &claude_cfg,
+            r#"{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}]}}"#,
+        )
+        .unwrap();
+
+        let (st1, _) = apply_claude_hook_config(
+            &claude_cfg,
+            "thinkxray hook --format json --fail-on-waste",
+            false,
+            false,
+        )
+        .unwrap();
+        assert_eq!(st1, "installed");
+        let after1 = fs::read_to_string(&claude_cfg).unwrap();
+        assert!(after1.contains(r#""model": "opus""#));
+        assert!(after1.contains("echo existing"));
+        assert!(after1.contains("thinkxray hook --format json --fail-on-waste"));
+
+        // Re-installing updates idempotently without duplicating entries
+        let (st2, _) =
+            apply_claude_hook_config(&claude_cfg, "thinkxray hook --format json", false, false)
+                .unwrap();
+        assert_eq!(st2, "updated");
+        let after2 = fs::read_to_string(&claude_cfg).unwrap();
+        assert_eq!(after2.matches("thinkxray hook").count(), 1);
+        assert!(after2.contains("echo existing"));
+
+        // Uninstall removes only thinkxray entry
+        let (st3, _) =
+            apply_claude_hook_config(&claude_cfg, "thinkxray hook --format json", true, false)
+                .unwrap();
+        assert_eq!(st3, "removed");
+        let after3 = fs::read_to_string(&claude_cfg).unwrap();
+        assert!(!after3.contains("thinkxray hook"));
+        assert!(after3.contains("echo existing"));
+
+        // Cursor install + uninstall
+        let cursor_cfg = dir.join(".cursor").join("hooks.json");
+        let (cst1, _) =
+            apply_cursor_hook_config(&cursor_cfg, "thinkxray hook --format json", false, false)
+                .unwrap();
+        assert_eq!(cst1, "installed");
+        let cursor_txt = fs::read_to_string(&cursor_cfg).unwrap();
+        assert!(cursor_txt.contains(r#""version": 1"#));
+        assert!(cursor_txt.contains("thinkxray hook --format json"));
+
+        let (cst2, _) =
+            apply_cursor_hook_config(&cursor_cfg, "thinkxray hook --format json", true, false)
+                .unwrap();
+        assert_eq!(cst2, "removed");
+        assert!(!fs::read_to_string(&cursor_cfg)
+            .unwrap()
+            .contains("thinkxray hook"));
 
         fs::remove_dir_all(&dir).ok();
     }

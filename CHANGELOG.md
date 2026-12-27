@@ -2,6 +2,15 @@
 
 All notable changes to `thinkxray` are documented in this file.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- **Local Loopback Dashboard (`thinkxray ui`):** Zero-egress `127.0.0.1:7891` web dashboard embedded directly inside the 794 KB Rust binary. Auto-loads `~/.claude`, `~/.codex`, `~/.gemini`, `~/.local/share/opencode`, and `~/.cursor` sessions on disk with agent filter chips, live `Rescan Disk`, and a **Reconstructed Session Inspector** showing every tool call, `[DUP READ - WASTED]` flag, turn-by-turn cache-read series, and reasoning step (strict CSP + CSRF `X-Thinkxray-Token` + `Sec-Fetch-Site` / `Origin` protection).
+- **Prefix-Cache Collapse Detector (`CACHE-DROP`):** Tracks turn-over-turn `cache_read` tokens across Claude Code, Codex, Gemini, and OpenCode sessions to catch `>= 50%` prefix-cache drops forcing expensive re-prefill spikes (e.g., `490k -> 19k`).
+- **One-Command Stop Hook Installer (`thinkxray hook install`):** Non-destructively merges `thinkxray hook` into `~/.claude/settings.json` / `.claude/settings.json` and `~/.cursor/hooks.json` (`--target claude|cursor|all`, `--project`, `--fail-on-waste`, `--dry-run`, `--uninstall`) while preserving existing keys and hooks.
+- **Zero-Install `npx thinkxray` Launcher (`npm/`):** Cross-platform Node launcher verifying SHA-256 against GitHub Release `sha256sums.txt`.
+- **Dec 2026 Frontier Model Pricing & Browser Session Inspector:** Added `claude-opus-5-5`/`5-6` (`$4/$20/$0.20`), `claude-sonnet-5-5`/`5-6` (`$2/$10/$0.10`), `gpt-6.3-astra` (`$8/$40` + `>272k` long-context surcharge), `gemini-helium` (`$1.50/$7.50`), and `kimi-k3` (`$0.60/$2.50`), plus `inspect_session_detail` WASM export for browser RAM session inspection.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

@@ -114,25 +114,39 @@ pub struct ModelPricing {
     pub output_per_m: f64,
     pub cache_read_per_m: f64,
     pub cache_write_per_m: f64,
+    pub long_ctx_threshold: u64,
 }
 
 pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing {
     let m = model.to_ascii_lowercase();
+    if m.contains("opus-5")
+        || m.contains("opus 5")
+        || m.contains("5-5-opus")
+        || m.contains("5-6-opus")
+    {
+        return ModelPricing {
+            family: "Claude Opus 5.5/5.6",
+            input_per_m: 4.0,
+            output_per_m: 20.0,
+            cache_read_per_m: 0.20,
+            cache_write_per_m: 5.00,
+            long_ctx_threshold: 0,
+        };
+    }
     if m.contains("opus-4-5")
         || m.contains("opus-4.5")
         || m.contains("opus-4-6")
         || m.contains("opus-4.6")
         || m.contains("4-5-opus")
         || m.contains("4-6-opus")
-        || m.contains("opus-5")
-        || m.contains("opus 5")
     {
         return ModelPricing {
-            family: "Claude Opus 4.5+",
+            family: "Claude Opus 4.5/4.6",
             input_per_m: 5.0,
             output_per_m: 25.0,
             cache_read_per_m: 0.50,
             cache_write_per_m: 6.25,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("opus") {
@@ -142,6 +156,21 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 75.0,
             cache_read_per_m: 1.50,
             cache_write_per_m: 18.75,
+            long_ctx_threshold: 0,
+        };
+    }
+    if m.contains("sonnet-5")
+        || m.contains("sonnet 5")
+        || m.contains("5-5-sonnet")
+        || m.contains("5-6-sonnet")
+    {
+        return ModelPricing {
+            family: "Claude Sonnet 5.5/5.6",
+            input_per_m: 2.0,
+            output_per_m: 10.0,
+            cache_read_per_m: 0.10,
+            cache_write_per_m: 2.50,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("sonnet") {
@@ -151,6 +180,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 15.0,
             cache_read_per_m: 0.30,
             cache_write_per_m: 3.75,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("haiku-4") || m.contains("4-5-haiku") || m.contains("4.5-haiku") {
@@ -160,6 +190,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 5.0,
             cache_read_per_m: 0.10,
             cache_write_per_m: 1.25,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("haiku") {
@@ -169,6 +200,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 4.0,
             cache_read_per_m: 0.08,
             cache_write_per_m: 1.00,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("deepseek") {
@@ -178,6 +210,17 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 2.19,
             cache_read_per_m: 0.14,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
+        };
+    }
+    if m.contains("kimi") {
+        return ModelPricing {
+            family: "Kimi K3",
+            input_per_m: 0.60,
+            output_per_m: 2.50,
+            cache_read_per_m: 0.10,
+            cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("qwen") || m.contains("qwq") {
@@ -187,6 +230,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 1.20,
             cache_read_per_m: 0.10,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("codex-mini")
@@ -202,6 +246,17 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 4.40,
             cache_read_per_m: 0.275,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
+        };
+    }
+    if m.contains("gpt-6.3") || m.contains("gpt-6-3") || m.contains("astra") {
+        return ModelPricing {
+            family: "GPT-6.3 Astra",
+            input_per_m: 8.0,
+            output_per_m: 40.0,
+            cache_read_per_m: 0.80,
+            cache_write_per_m: 0.0,
+            long_ctx_threshold: 272_000,
         };
     }
     if m.contains("gpt-5.2") || m.contains("gpt-6") {
@@ -211,6 +266,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 14.0,
             cache_read_per_m: 0.175,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("gpt-5") || m.contains("codex") {
@@ -220,6 +276,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 10.0,
             cache_read_per_m: 0.125,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("o3") || m.contains("gpt-4.1") {
@@ -229,6 +286,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 8.0,
             cache_read_per_m: 0.50,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("gpt-4o") {
@@ -238,6 +296,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 10.0,
             cache_read_per_m: 1.25,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
     if m.contains("flash") {
@@ -247,16 +306,27 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 2.50,
             cache_read_per_m: 0.075,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
-    if m.contains("gemini") || m.contains("neon") || m.contains("hydrogen") || m.contains("helium")
-    {
+    if m.contains("helium") {
+        return ModelPricing {
+            family: "Gemini Helium",
+            input_per_m: 1.50,
+            output_per_m: 7.50,
+            cache_read_per_m: 0.15,
+            cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
+        };
+    }
+    if m.contains("gemini") || m.contains("neon") || m.contains("hydrogen") {
         return ModelPricing {
             family: "Gemini Pro (2.5–4)",
             input_per_m: 1.25,
             output_per_m: 10.0,
             cache_read_per_m: 0.31,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         };
     }
 
@@ -267,6 +337,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 15.0,
             cache_read_per_m: 0.30,
             cache_write_per_m: 3.75,
+            long_ctx_threshold: 0,
         },
         AgentKind::Codex => ModelPricing {
             family: "GPT-5 / Codex (default)",
@@ -274,6 +345,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 10.0,
             cache_read_per_m: 0.125,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         },
         AgentKind::Gemini => ModelPricing {
             family: "Gemini Pro (default)",
@@ -281,6 +353,7 @@ pub fn pricing_for_model(model: &str, fallback_agent: AgentKind) -> ModelPricing
             output_per_m: 10.0,
             cache_read_per_m: 0.31,
             cache_write_per_m: 0.0,
+            long_ctx_threshold: 0,
         },
     }
 }
@@ -319,6 +392,8 @@ pub struct SessionDiagnostic {
     pub duplicate_reads_count: usize,
     pub duplicate_read_tokens: u64,
     pub duplicate_read_paths: Vec<DuplicateReadHotspot>,
+    pub cache_collapse_count: usize,
+    pub cache_collapse_tokens: u64,
     pub grounding_mismatches_count: usize,
     pub estimated_wasted_tokens: u64,
     pub estimated_wasted_cost_usd: f64,
@@ -332,6 +407,7 @@ impl SessionDiagnostic {
         self.loop_detected
             || self.tool_retry_loops > 0
             || self.duplicate_reads_count > 0
+            || self.cache_collapse_count > 0
             || self.overthinking_tax_pct >= 35.0
             || self.grounding_mismatches_count > 0
     }
@@ -369,6 +445,7 @@ impl SessionDiagnostic {
                 "\"estimated_cost_usd\":{:.4},\"overthinking_tax_pct\":{:.1},\"backtrack_count\":{},",
                 "\"loop_detected\":{},\"max_loop_repeats\":{},\"tool_retry_loops\":{},\"tool_calls_count\":{},",
                 "\"duplicate_reads_count\":{},\"duplicate_read_tokens\":{},\"duplicate_read_paths\":[{}],",
+                "\"cache_collapse_count\":{},\"cache_collapse_tokens\":{},",
                 "\"grounding_mismatches_count\":{},\"estimated_wasted_tokens\":{},\"estimated_wasted_cost_usd\":{:.4},",
                 "\"has_waste\":{},\"waste_flags\":[{}],\"recommendations\":[{}]}}"
             ),
@@ -398,6 +475,8 @@ impl SessionDiagnostic {
             self.duplicate_reads_count,
             self.duplicate_read_tokens,
             dup_paths.join(","),
+            self.cache_collapse_count,
+            self.cache_collapse_tokens,
             self.grounding_mismatches_count,
             self.estimated_wasted_tokens,
             self.estimated_wasted_cost_usd,
@@ -419,6 +498,7 @@ pub struct AgentBreakdown {
     pub estimated_wasted_cost_usd: f64,
     pub duplicate_reads: usize,
     pub loop_sessions: usize,
+    pub cache_collapse_sessions: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -439,6 +519,8 @@ pub struct ScanReport {
     pub total_wasted_tokens: u64,
     pub total_wasted_cost_usd: f64,
     pub total_duplicate_reads: usize,
+    pub sessions_with_cache_collapse: usize,
+    pub total_cache_collapse_tokens: u64,
     pub sessions_with_loops: usize,
     pub sessions_with_grounding_mismatches: usize,
     pub sessions_with_waste: usize,
@@ -463,7 +545,7 @@ impl ScanReport {
                     concat!(
                         "{{\"agent\":{},\"agent_display\":{},\"sessions\":{},\"total_tokens\":{},",
                         "\"thinking_tokens\":{},\"cache_read_tokens\":{},\"estimated_cost_usd\":{:.4},",
-                        "\"estimated_wasted_cost_usd\":{:.4},\"duplicate_reads\":{},\"loop_sessions\":{}}}"
+                        "\"estimated_wasted_cost_usd\":{:.4},\"duplicate_reads\":{},\"loop_sessions\":{},\"cache_collapse_sessions\":{}}}"
                     ),
                     escape_json_str(a.agent.as_str()),
                     escape_json_str(a.agent.display_name()),
@@ -474,7 +556,8 @@ impl ScanReport {
                     a.estimated_cost_usd,
                     a.estimated_wasted_cost_usd,
                     a.duplicate_reads,
-                    a.loop_sessions
+                    a.loop_sessions,
+                    a.cache_collapse_sessions
                 )
             })
             .collect();
@@ -499,13 +582,14 @@ impl ScanReport {
 
         format!(
             concat!(
-                "{{\"schema_version\":\"0.3.0\",\"scanned_roots\":[{}],\"agent_filter\":{},",
+                "{{\"schema_version\":\"0.4.0\",\"scanned_roots\":[{}],\"agent_filter\":{},",
                 "\"sessions_scanned\":{},\"skipped_files\":{},",
                 "\"totals\":{{\"input_tokens\":{},\"output_tokens\":{},\"cache_read_tokens\":{},",
                 "\"cache_write_tokens\":{},\"thinking_tokens\":{},\"total_tokens\":{},",
                 "\"avg_thinking_share_pct\":{:.1},\"avg_cache_hit_pct\":{:.1},",
                 "\"estimated_cost_usd\":{:.4},\"wasted_tokens\":{},\"wasted_cost_usd\":{:.4},",
-                "\"duplicate_reads\":{},\"sessions_with_loops\":{},\"sessions_with_grounding_mismatches\":{},\"sessions_with_waste\":{}}},",
+                "\"duplicate_reads\":{},\"sessions_with_cache_collapse\":{},\"cache_collapse_tokens\":{},",
+                "\"sessions_with_loops\":{},\"sessions_with_grounding_mismatches\":{},\"sessions_with_waste\":{}}},",
                 "\"by_agent\":[{}],\"top_sessions\":[{}],\"duplicate_read_hotspots\":[{}],\"recommendations\":[{}]}}"
             ),
             roots.join(","),
@@ -524,6 +608,8 @@ impl ScanReport {
             self.total_wasted_tokens,
             self.total_wasted_cost_usd,
             self.total_duplicate_reads,
+            self.sessions_with_cache_collapse,
+            self.total_cache_collapse_tokens,
             self.sessions_with_loops,
             self.sessions_with_grounding_mismatches,
             self.sessions_with_waste,
@@ -724,6 +810,8 @@ fn aggregate_scan_report(
     let mut total_wasted_tokens = 0u64;
     let mut total_wasted_cost_usd = 0.0f64;
     let mut total_duplicate_reads = 0usize;
+    let mut sessions_with_cache_collapse = 0usize;
+    let mut total_cache_collapse_tokens = 0u64;
     let mut sessions_with_loops = 0usize;
     let mut sessions_with_grounding_mismatches = 0usize;
     let mut sessions_with_waste = 0usize;
@@ -742,6 +830,10 @@ fn aggregate_scan_report(
         total_wasted_tokens += s.estimated_wasted_tokens;
         total_wasted_cost_usd += s.estimated_wasted_cost_usd;
         total_duplicate_reads += s.duplicate_reads_count;
+        if s.cache_collapse_count > 0 {
+            sessions_with_cache_collapse += 1;
+            total_cache_collapse_tokens += s.cache_collapse_tokens;
+        }
         if s.loop_detected || s.tool_retry_loops > 0 {
             sessions_with_loops += 1;
         }
@@ -762,6 +854,7 @@ fn aggregate_scan_report(
             estimated_wasted_cost_usd: 0.0,
             duplicate_reads: 0,
             loop_sessions: 0,
+            cache_collapse_sessions: 0,
         });
         entry.sessions += 1;
         entry.total_tokens += s.total_tokens;
@@ -772,6 +865,9 @@ fn aggregate_scan_report(
         entry.duplicate_reads += s.duplicate_reads_count;
         if s.loop_detected || s.tool_retry_loops > 0 {
             entry.loop_sessions += 1;
+        }
+        if s.cache_collapse_count > 0 {
+            entry.cache_collapse_sessions += 1;
         }
 
         for dup in &s.duplicate_read_paths {
@@ -832,6 +928,8 @@ fn aggregate_scan_report(
         total_wasted_tokens,
         total_wasted_cost_usd,
         total_duplicate_reads,
+        sessions_with_cache_collapse,
+        total_cache_collapse_tokens,
         sessions_with_loops,
         sessions_with_grounding_mismatches,
         avg_thinking_share_pct,
@@ -857,6 +955,8 @@ fn aggregate_scan_report(
         total_wasted_tokens,
         total_wasted_cost_usd,
         total_duplicate_reads,
+        sessions_with_cache_collapse,
+        total_cache_collapse_tokens,
         sessions_with_loops,
         sessions_with_grounding_mismatches,
         sessions_with_waste,
@@ -873,6 +973,8 @@ fn build_aggregate_recommendations(
     total_wasted_tokens: u64,
     total_wasted_cost_usd: f64,
     total_duplicate_reads: usize,
+    sessions_with_cache_collapse: usize,
+    total_cache_collapse_tokens: u64,
     sessions_with_loops: usize,
     sessions_with_grounding_mismatches: usize,
     avg_thinking_share_pct: f64,
@@ -902,6 +1004,12 @@ fn build_aggregate_recommendations(
             "Eliminate {total_duplicate_reads} blind/duplicate file read(s){top_path}: pin key file summaries in CLAUDE.md / AGENTS.md or instruct the agent to read specific line ranges once."
         ));
     }
+    if sessions_with_cache_collapse > 0 {
+        recs.push(format!(
+            "{sessions_with_cache_collapse} session(s) suffered prompt prefix-cache collapse (~{} forced re-prefill tokens): keep system prompts, CLAUDE.md, and MCP tool schemas immutable mid-session.",
+            fmt_compact_num(total_cache_collapse_tokens)
+        ));
+    }
     if sessions_with_loops > 0 {
         recs.push(format!(
             "{sessions_with_loops} session(s) hit reasoning or tool-retry loops: lower reasoning_effort (medium/low) for routine refactors and cap consecutive tool retries."
@@ -924,7 +1032,7 @@ fn build_aggregate_recommendations(
     }
     if recs.is_empty() {
         recs.push(format!(
-            "Sessions look lean: ~{total_wasted_tokens} est. wasted tokens (${total_wasted_cost_usd:.4}), no loops or blind duplicate file reads detected."
+            "Sessions look lean: ~{total_wasted_tokens} est. wasted tokens (${total_wasted_cost_usd:.4}), no loops, cache collapses, or blind duplicate file reads detected."
         ));
     }
     recs
@@ -1023,6 +1131,14 @@ struct ToolCallMeta {
     args_str: String,
 }
 
+#[derive(Debug, Clone, Default)]
+struct TurnUsageSample {
+    input: u64,
+    output: u64,
+    cache_read: u64,
+    cache_write: u64,
+}
+
 #[derive(Default)]
 struct SessionAccumulator {
     session_id: String,
@@ -1035,6 +1151,7 @@ struct SessionAccumulator {
     cache_write_tokens: u64,
     reported_thinking_tokens: Option<u64>,
     billable_extra_thinking_tokens: u64,
+    turn_usage: Vec<TurnUsageSample>,
     user_prompts: Vec<String>,
     reasoning_segments: Vec<ReasoningSegment>,
     answer_parts: Vec<String>,
@@ -1050,11 +1167,11 @@ fn inspect_session_file(path: &Path, filter: AgentFilter) -> Option<SessionDiagn
     inspect_session_content(&path.to_string_lossy(), &content, filter)
 }
 
-fn inspect_session_content(
+fn parse_session_accumulator(
     name_or_path: &str,
     content: &str,
     filter: AgentFilter,
-) -> Option<SessionDiagnostic> {
+) -> Option<(AgentKind, PathBuf, SessionAccumulator)> {
     let trimmed = content.trim();
     if trimmed.is_empty() {
         return None;
@@ -1109,8 +1226,122 @@ fn inspect_session_content(
         };
         (agent, acc)
     };
+    Some((agent, path.to_path_buf(), acc))
+}
 
-    finalize_session(agent, path, acc)
+fn inspect_session_content(
+    name_or_path: &str,
+    content: &str,
+    filter: AgentFilter,
+) -> Option<SessionDiagnostic> {
+    let (agent, path, acc) = parse_session_accumulator(name_or_path, content, filter)?;
+    finalize_session(agent, &path, acc)
+}
+
+/// Inspect a single session file on disk and return reconstructed turn/tool/grounding JSON for `thinkxray ui`.
+pub fn inspect_session_detail_json(path: &Path) -> Result<String, String> {
+    if !path.exists() {
+        return Err(format!(
+            "session transcript does not exist: {}",
+            path.display()
+        ));
+    }
+    let content = fs::read_to_string(path)
+        .map_err(|e| format!("failed to read '{}': {e}", path.display()))?;
+    inspect_session_detail_from_str(&path.to_string_lossy(), &content).ok_or_else(|| {
+        format!(
+            "could not parse coding-agent session transcript: {}",
+            path.display()
+        )
+    })
+}
+
+/// Inspect an in-memory session transcript and return reconstructed turn/tool/grounding JSON (WASM-safe).
+pub fn inspect_session_detail_from_str(name_or_path: &str, content: &str) -> Option<String> {
+    let (agent, path, acc) = parse_session_accumulator(name_or_path, content, AgentFilter::All)?;
+    let tool_metas = acc.tool_metas.clone();
+    let tool_calls = acc.tool_calls.clone();
+    let tool_results = acc.tool_results.clone();
+    let reasoning_segments = acc.reasoning_segments.clone();
+    let user_prompts = acc.user_prompts.clone();
+    let turn_usage = acc.turn_usage.clone();
+    let diag = finalize_session(agent, &path, acc)?;
+
+    let mut result_by_id: HashMap<&str, &ToolResultRecord> = HashMap::new();
+    for tr in &tool_results {
+        if !tr.tool_use_id.is_empty() {
+            result_by_id.insert(tr.tool_use_id.as_str(), tr);
+        }
+    }
+
+    let dup_indices = find_duplicate_tool_indices(&tool_metas);
+
+    let tool_events_json: Vec<String> = tool_calls
+        .iter()
+        .enumerate()
+        .map(|(idx, tc)| {
+            let is_dup = dup_indices.get(idx).copied().unwrap_or(false);
+            let tr = result_by_id.get(tc.id.as_str()).copied();
+            let is_err = tr.map(|r| r.is_error).unwrap_or(false);
+            let out_excerpt = tr.map(|r| clip_excerpt(&r.content, 180)).unwrap_or_default();
+            let file_path = tool_metas
+                .get(idx)
+                .and_then(|m| extract_path_field(m.raw_input.as_ref()))
+                .unwrap_or_default();
+            format!(
+                "{{\"turn\":{},\"name\":{},\"file_path\":{},\"input_excerpt\":{},\"output_excerpt\":{},\"is_duplicate\":{},\"is_error\":{}}}",
+                tc.turn,
+                escape_json_str(&tc.name),
+                escape_json_str(&file_path),
+                escape_json_str(&tc.input_excerpt),
+                escape_json_str(&out_excerpt),
+                is_dup,
+                is_err
+            )
+        })
+        .collect();
+
+    let steps_json: Vec<String> = reasoning_segments
+        .iter()
+        .map(|seg| {
+            format!(
+                "{{\"turn\":{},\"redacted\":{},\"excerpt\":{}}}",
+                seg.turn,
+                seg.redacted,
+                escape_json_str(&clip_excerpt(&seg.text, 220))
+            )
+        })
+        .collect();
+
+    let prompts_json: Vec<String> = user_prompts
+        .iter()
+        .take(6)
+        .map(|p| escape_json_str(&clip_excerpt(p, 200)))
+        .collect();
+
+    let cache_series_json: Vec<String> = turn_usage
+        .iter()
+        .enumerate()
+        .map(|(idx, u)| {
+            format!(
+                "{{\"turn\":{},\"input\":{},\"output\":{},\"cache_read\":{},\"cache_write\":{}}}",
+                idx + 1,
+                u.input,
+                u.output,
+                u.cache_read,
+                u.cache_write
+            )
+        })
+        .collect();
+
+    Some(format!(
+        "{{\"session\":{},\"prompts\":[{}],\"tool_events\":[{}],\"reasoning_steps\":[{}],\"turn_usage\":[{}]}}",
+        diag.to_json(),
+        prompts_json.join(","),
+        tool_events_json.join(","),
+        steps_json.join(","),
+        cache_series_json.join(",")
+    ))
 }
 
 fn detect_jsonl_agent(values: &[JsonValue], path_lower: &str) -> Option<AgentKind> {
@@ -1328,7 +1559,9 @@ fn parse_claude_values(values: &[JsonValue], path: &Path) -> Option<SessionAccum
         cache_write: u64,
     }
     let mut usage_by_msg_id: BTreeMap<String, MsgUsage> = BTreeMap::new();
+    let mut msg_order: Vec<String> = Vec::new();
     let mut unkeyed_usage = MsgUsage::default();
+    let mut unkeyed_turns: Vec<TurnUsageSample> = Vec::new();
 
     for v in values {
         if let Some(sid) = v.get_str("sessionId") {
@@ -1372,6 +1605,9 @@ fn parse_claude_values(values: &[JsonValue], path: &Path) -> Option<SessionAccum
                         .unwrap_or(0)
                 });
             if let Some(mid) = msg.get_str("id").filter(|s| !s.is_empty()) {
+                if !usage_by_msg_id.contains_key(mid) {
+                    msg_order.push(mid.to_string());
+                }
                 let entry = usage_by_msg_id.entry(mid.to_string()).or_default();
                 entry.input = entry.input.max(inp);
                 entry.output = entry.output.max(out);
@@ -1382,6 +1618,12 @@ fn parse_claude_values(values: &[JsonValue], path: &Path) -> Option<SessionAccum
                 unkeyed_usage.output += out;
                 unkeyed_usage.cache_read += cr;
                 unkeyed_usage.cache_write += cw;
+                unkeyed_turns.push(TurnUsageSample {
+                    input: inp,
+                    output: out,
+                    cache_read: cr,
+                    cache_write: cw,
+                });
             }
         }
 
@@ -1418,12 +1660,21 @@ fn parse_claude_values(values: &[JsonValue], path: &Path) -> Option<SessionAccum
     acc.output_tokens = unkeyed_usage.output;
     acc.cache_read_tokens = unkeyed_usage.cache_read;
     acc.cache_write_tokens = unkeyed_usage.cache_write;
-    for u in usage_by_msg_id.values() {
-        acc.input_tokens += u.input;
-        acc.output_tokens += u.output;
-        acc.cache_read_tokens += u.cache_read;
-        acc.cache_write_tokens += u.cache_write;
+    for mid in &msg_order {
+        if let Some(u) = usage_by_msg_id.get(mid) {
+            acc.input_tokens += u.input;
+            acc.output_tokens += u.output;
+            acc.cache_read_tokens += u.cache_read;
+            acc.cache_write_tokens += u.cache_write;
+            acc.turn_usage.push(TurnUsageSample {
+                input: u.input,
+                output: u.output,
+                cache_read: u.cache_read,
+                cache_write: u.cache_write,
+            });
+        }
     }
+    acc.turn_usage.extend(unkeyed_turns);
 
     if acc.turns == 0
         && acc.input_tokens == 0
@@ -1580,6 +1831,21 @@ fn parse_codex_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumu
                 let ptype = p.get_str("type").unwrap_or("");
                 match ptype {
                     "token_count" => {
+                        if let Some(last_u) = p.get("info").and_then(|i| i.get("last_token_usage"))
+                        {
+                            let l_inp = last_u.get_u64("input_tokens").unwrap_or(0);
+                            let l_cached = last_u
+                                .get_u64("cached_input_tokens")
+                                .or_else(|| last_u.get_u64("cache_read_input_tokens"))
+                                .unwrap_or(0);
+                            let l_out = last_u.get_u64("output_tokens").unwrap_or(0);
+                            acc.turn_usage.push(TurnUsageSample {
+                                input: l_inp.saturating_sub(l_cached),
+                                output: l_out,
+                                cache_read: l_cached,
+                                cache_write: 0,
+                            });
+                        }
                         if let Some(total_u) =
                             p.get("info").and_then(|i| i.get("total_token_usage"))
                         {
@@ -1588,6 +1854,21 @@ fn parse_codex_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumu
                             let cached = total_u.get_u64("cached_input_tokens").unwrap_or(0);
                             let out = total_u.get_u64("output_tokens").unwrap_or(0);
                             let reas = total_u.get_u64("reasoning_output_tokens").unwrap_or(0);
+                            if p.get("info")
+                                .and_then(|i| i.get("last_token_usage"))
+                                .is_none()
+                                && (inp > max_cum_input || out > max_cum_output)
+                            {
+                                let d_in = inp.saturating_sub(max_cum_input);
+                                let d_ca = cached.saturating_sub(max_cum_cached);
+                                let d_out = out.saturating_sub(max_cum_output);
+                                acc.turn_usage.push(TurnUsageSample {
+                                    input: d_in.saturating_sub(d_ca),
+                                    output: d_out,
+                                    cache_read: d_ca,
+                                    cache_write: 0,
+                                });
+                            }
                             max_cum_input = max_cum_input.max(inp);
                             max_cum_cached = max_cum_cached.max(cached);
                             max_cum_output = max_cum_output.max(out);
@@ -1612,6 +1893,17 @@ fn parse_codex_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumu
                             delta_cached += cached;
                             delta_output += out;
                             delta_reasoning += reas;
+                            if p.get("info")
+                                .and_then(|i| i.get("last_token_usage"))
+                                .is_none()
+                            {
+                                acc.turn_usage.push(TurnUsageSample {
+                                    input: inp.saturating_sub(cached),
+                                    output: out,
+                                    cache_read: cached,
+                                    cache_write: 0,
+                                });
+                            }
                         }
                     }
                     "agent_reasoning" => {
@@ -1652,29 +1944,51 @@ fn parse_codex_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumu
             "token_count" => {
                 if let Some(total_u) = v.get("info").and_then(|i| i.get("total_token_usage")) {
                     has_cum_usage = true;
-                    max_cum_input = max_cum_input.max(total_u.get_u64("input_tokens").unwrap_or(0));
-                    max_cum_cached =
-                        max_cum_cached.max(total_u.get_u64("cached_input_tokens").unwrap_or(0));
-                    max_cum_output =
-                        max_cum_output.max(total_u.get_u64("output_tokens").unwrap_or(0));
-                    max_cum_reasoning = max_cum_reasoning
-                        .max(total_u.get_u64("reasoning_output_tokens").unwrap_or(0));
+                    let inp = total_u.get_u64("input_tokens").unwrap_or(0);
+                    let cached = total_u.get_u64("cached_input_tokens").unwrap_or(0);
+                    let out = total_u.get_u64("output_tokens").unwrap_or(0);
+                    let reas = total_u.get_u64("reasoning_output_tokens").unwrap_or(0);
+                    if inp > max_cum_input || out > max_cum_output {
+                        let d_in = inp.saturating_sub(max_cum_input);
+                        let d_ca = cached.saturating_sub(max_cum_cached);
+                        let d_out = out.saturating_sub(max_cum_output);
+                        acc.turn_usage.push(TurnUsageSample {
+                            input: d_in.saturating_sub(d_ca),
+                            output: d_out,
+                            cache_read: d_ca,
+                            cache_write: 0,
+                        });
+                    }
+                    max_cum_input = max_cum_input.max(inp);
+                    max_cum_cached = max_cum_cached.max(cached);
+                    max_cum_output = max_cum_output.max(out);
+                    max_cum_reasoning = max_cum_reasoning.max(reas);
                 } else {
                     let src = v
                         .get("info")
                         .and_then(|i| i.get("last_token_usage"))
                         .or_else(|| v.get("usage"))
                         .unwrap_or(v);
-                    delta_input += src.get_u64("input_tokens").unwrap_or(0);
-                    delta_cached += src
+                    let inp = src.get_u64("input_tokens").unwrap_or(0);
+                    let cached = src
                         .get_u64("cached_input_tokens")
                         .or_else(|| src.get_u64("cache_read_input_tokens"))
                         .unwrap_or(0);
-                    delta_output += src.get_u64("output_tokens").unwrap_or(0);
-                    delta_reasoning += src
+                    let out = src.get_u64("output_tokens").unwrap_or(0);
+                    let reas = src
                         .get_u64("reasoning_output_tokens")
                         .or_else(|| src.get_u64("reasoning_tokens"))
                         .unwrap_or(0);
+                    delta_input += inp;
+                    delta_cached += cached;
+                    delta_output += out;
+                    delta_reasoning += reas;
+                    acc.turn_usage.push(TurnUsageSample {
+                        input: inp.saturating_sub(cached),
+                        output: out,
+                        cache_read: cached,
+                        cache_write: 0,
+                    });
                 }
                 if let Some(m) = v.get_str("model") {
                     if !m.is_empty() {
@@ -1700,16 +2014,26 @@ fn parse_codex_values(values: &[JsonValue], path: &Path) -> Option<SessionAccumu
                         ingest_codex_response_item(&mut acc, item);
                     }
                     if let Some(u) = v.get("usage") {
-                        delta_input += u.get_u64("input_tokens").unwrap_or(0);
-                        delta_cached += u
+                        let inp = u.get_u64("input_tokens").unwrap_or(0);
+                        let cached = u
                             .get("input_tokens_details")
                             .and_then(|d| d.get_u64("cached_tokens"))
                             .unwrap_or(0);
-                        delta_output += u.get_u64("output_tokens").unwrap_or(0);
-                        delta_reasoning += u
+                        let out = u.get_u64("output_tokens").unwrap_or(0);
+                        let reas = u
                             .get("output_tokens_details")
                             .and_then(|d| d.get_u64("reasoning_tokens"))
                             .unwrap_or(0);
+                        delta_input += inp;
+                        delta_cached += cached;
+                        delta_output += out;
+                        delta_reasoning += reas;
+                        acc.turn_usage.push(TurnUsageSample {
+                            input: inp.saturating_sub(cached),
+                            output: out,
+                            cache_read: cached,
+                            cache_write: 0,
+                        });
                     }
                 }
             }
@@ -2246,6 +2570,12 @@ fn ingest_gemini_message(
         acc.input_tokens += inp.saturating_sub(cached) + tool_toks;
         acc.cache_read_tokens += cached;
         acc.output_tokens += out;
+        acc.turn_usage.push(TurnUsageSample {
+            input: inp.saturating_sub(cached) + tool_toks,
+            output: out + thoughts,
+            cache_read: cached,
+            cache_write: 0,
+        });
         *total_thoughts += thoughts;
         *separate_thoughts_for_cost += thoughts;
     }
@@ -2535,10 +2865,42 @@ fn ingest_opencode_tokens(acc: &mut SessionAccumulator, tok: &JsonValue) {
     acc.output_tokens += out;
     acc.cache_read_tokens += cache_read;
     acc.cache_write_tokens += cache_write;
+    acc.turn_usage.push(TurnUsageSample {
+        input: inp,
+        output: out,
+        cache_read,
+        cache_write,
+    });
     if reas > 0 {
         let prev = acc.reported_thinking_tokens.unwrap_or(0);
         acc.reported_thinking_tokens = Some(prev + reas);
     }
+}
+
+fn detect_cache_collapse(turn_usage: &[TurnUsageSample]) -> (usize, u64, Option<String>) {
+    let mut collapses = 0usize;
+    let mut re_prefill_tokens = 0u64;
+    let mut first_drop: Option<String> = None;
+    let mut peak_cache = 0u64;
+
+    for u in turn_usage {
+        let uncached = u.input + u.cache_write;
+        if peak_cache >= 10_000 && u.cache_read * 2 <= peak_cache && uncached >= 2_000 {
+            collapses += 1;
+            re_prefill_tokens += uncached;
+            if first_drop.is_none() {
+                first_drop = Some(format!(
+                    "{} -> {}",
+                    fmt_compact_num(peak_cache),
+                    fmt_compact_num(u.cache_read)
+                ));
+            }
+            peak_cache = u.cache_read;
+        } else {
+            peak_cache = peak_cache.max(u.cache_read);
+        }
+    }
+    (collapses, re_prefill_tokens, first_drop)
 }
 
 fn finalize_session(
@@ -2585,6 +2947,9 @@ fn finalize_session(
     let (duplicate_reads_count, duplicate_read_tokens, duplicate_read_paths, tool_retry_loops) =
         analyze_tool_waste(&acc.tool_metas, &result_tokens_by_id);
 
+    let (cache_collapse_count, cache_collapse_tokens, cache_drop_label) =
+        detect_cache_collapse(&acc.turn_usage);
+
     let thinking_tokens = acc
         .reported_thinking_tokens
         .unwrap_or(report.est_think_tokens as u64)
@@ -2612,16 +2977,33 @@ fn finalize_session(
 
     let pricing = pricing_for_model(&acc.model, agent);
     let billable_output = acc.output_tokens + acc.billable_extra_thinking_tokens;
+    let mut long_context_surcharge_usd = 0.0;
+    if pricing.long_ctx_threshold > 0 {
+        for u in &acc.turn_usage {
+            let prompt_toks = u.input + u.cache_read + u.cache_write;
+            if prompt_toks > pricing.long_ctx_threshold {
+                // >272k long-context tier adds +1.0x input/cache_read and +0.5x output
+                long_context_surcharge_usd += (u.input as f64 / 1_000_000.0) * pricing.input_per_m
+                    + (u.cache_read as f64 / 1_000_000.0) * pricing.cache_read_per_m
+                    + (u.output as f64 / 1_000_000.0) * (pricing.output_per_m * 0.5);
+            }
+        }
+    }
     let estimated_cost_usd = (acc.input_tokens as f64 / 1_000_000.0) * pricing.input_per_m
         + (billable_output as f64 / 1_000_000.0) * pricing.output_per_m
         + (acc.cache_read_tokens as f64 / 1_000_000.0) * pricing.cache_read_per_m
-        + (acc.cache_write_tokens as f64 / 1_000_000.0) * pricing.cache_write_per_m;
+        + (acc.cache_write_tokens as f64 / 1_000_000.0) * pricing.cache_write_per_m
+        + long_context_surcharge_usd;
 
     let overthink_wasted_tokens = report.wasted_tokens as u64;
-    let estimated_wasted_tokens = overthink_wasted_tokens + duplicate_read_tokens;
+    let estimated_wasted_tokens =
+        overthink_wasted_tokens + duplicate_read_tokens + cache_collapse_tokens;
+    let cache_collapse_waste_usd = (cache_collapse_tokens as f64 / 1_000_000.0)
+        * (pricing.input_per_m - pricing.cache_read_per_m).max(0.0);
     let mut estimated_wasted_cost_usd = (overthink_wasted_tokens as f64 / 1_000_000.0)
         * pricing.output_per_m
-        + (duplicate_read_tokens as f64 / 1_000_000.0) * pricing.input_per_m;
+        + (duplicate_read_tokens as f64 / 1_000_000.0) * pricing.input_per_m
+        + cache_collapse_waste_usd;
     if estimated_cost_usd > 0.0 && estimated_wasted_cost_usd > estimated_cost_usd {
         estimated_wasted_cost_usd = estimated_cost_usd;
     }
@@ -2651,6 +3033,14 @@ fn finalize_session(
             "{duplicate_reads_count} blind duplicate read(s) (~{duplicate_read_tokens} tokens, e.g. {top_file}) without intervening edits."
         ));
     }
+    if cache_collapse_count > 0 {
+        waste_flags.push(format!("CACHE-DROP({cache_collapse_count}x)"));
+        let drop_txt = cache_drop_label.unwrap_or_else(|| ">50% drop".to_string());
+        recommendations.push(format!(
+            "Prefix-cache collapsed {cache_collapse_count}x ({drop_txt} cached tokens, ~{} forced re-prefill): keep system prompt, CLAUDE.md, and MCP tool schemas stable mid-session.",
+            fmt_compact_num(cache_collapse_tokens)
+        ));
+    }
     if report.overthinking_tax_pct >= 35.0 {
         waste_flags.push(format!("OVERTHINK({:.0}%)", report.overthinking_tax_pct));
         recommendations.push(format!(
@@ -2669,6 +3059,7 @@ fn finalize_session(
     let waste_score = estimated_wasted_cost_usd * 1000.0
         + estimated_cost_usd * 100.0
         + (duplicate_reads_count as f64 * 40.0)
+        + (cache_collapse_count as f64 * 90.0)
         + if report.loop_detected { 200.0 } else { 0.0 }
         + (tool_retry_loops as f64 * 120.0)
         + (report.grounding_mismatches_count as f64 * 100.0)
@@ -2700,6 +3091,8 @@ fn finalize_session(
         duplicate_reads_count,
         duplicate_read_tokens,
         duplicate_read_paths,
+        cache_collapse_count,
+        cache_collapse_tokens,
         grounding_mismatches_count: report.grounding_mismatches_count,
         estimated_wasted_tokens,
         estimated_wasted_cost_usd,
@@ -2710,6 +3103,33 @@ fn finalize_session(
 }
 
 type ReadRange = (Option<u64>, Option<u64>);
+
+fn find_duplicate_tool_indices(metas: &[ToolCallMeta]) -> Vec<bool> {
+    let mut read_history: HashMap<String, Vec<ReadRange>> = HashMap::new();
+    let mut flags = vec![false; metas.len()];
+    for (idx, meta) in metas.iter().enumerate() {
+        let name_lower = meta.name.to_ascii_lowercase();
+        if is_file_write_tool(&name_lower, meta.raw_input.as_ref()) {
+            for p in extract_written_paths(&name_lower, meta.raw_input.as_ref(), &meta.args_str) {
+                read_history.remove(&p);
+            }
+            continue;
+        }
+        if is_file_read_tool(&name_lower) {
+            if let Some(raw_path) = extract_path_field(meta.raw_input.as_ref()) {
+                let norm_path = normalize_file_path(&raw_path);
+                let range = extract_line_range(meta.raw_input.as_ref());
+                let seen = read_history.entry(norm_path).or_default();
+                if seen.iter().any(|prev| ranges_duplicate(*prev, range)) {
+                    flags[idx] = true;
+                } else {
+                    seen.push(range);
+                }
+            }
+        }
+    }
+    flags
+}
 
 fn analyze_tool_waste(
     metas: &[ToolCallMeta],
@@ -3485,5 +3905,57 @@ mod tests {
         })
         .unwrap_err();
         assert!(err.contains("does not exist"));
+    }
+
+    #[test]
+    fn detects_prefix_cache_collapse_and_dec2026_frontier_pricing() {
+        let opus56 = pricing_for_model("claude-opus-5-6", AgentKind::Claude);
+        assert_eq!(opus56.family, "Claude Opus 5.5/5.6");
+        assert!((opus56.input_per_m - 4.0).abs() < 1e-9);
+        assert!((opus56.cache_read_per_m - 0.20).abs() < 1e-9);
+
+        let sonnet56 = pricing_for_model("claude-sonnet-5-6", AgentKind::Claude);
+        assert_eq!(sonnet56.family, "Claude Sonnet 5.5/5.6");
+        assert!((sonnet56.input_per_m - 2.0).abs() < 1e-9);
+
+        let astra = pricing_for_model("gpt-6.3-astra", AgentKind::Codex);
+        assert_eq!(astra.family, "GPT-6.3 Astra");
+        assert_eq!(astra.long_ctx_threshold, 272_000);
+
+        let helium = pricing_for_model("gemini-helium", AgentKind::Gemini);
+        assert_eq!(helium.family, "Gemini Helium");
+        assert!((helium.input_per_m - 1.50).abs() < 1e-9);
+
+        let kimi = pricing_for_model("kimi-k3", AgentKind::OpenCode);
+        assert_eq!(kimi.family, "Kimi K3");
+
+        let jsonl = concat!(
+            r#"{"type":"user","sessionId":"cache-drop-1","cwd":"/work/alma-app","message":{"role":"user","content":"Audit MCP tool schemas"}}"#,
+            "\n",
+            r#"{"type":"assistant","sessionId":"cache-drop-1","message":{"id":"m1","model":"claude-opus-5-6","role":"assistant","usage":{"input_tokens":1200,"output_tokens":400,"cache_read_input_tokens":490000,"cache_creation_input_tokens":0},"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"src/mcp.rs"}}]}}"#,
+            "\n",
+            r#"{"type":"user","sessionId":"cache-drop-1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"pub fn serve() {}"}]}}"#,
+            "\n",
+            r#"{"type":"assistant","sessionId":"cache-drop-1","message":{"id":"m2","model":"claude-opus-5-6","role":"assistant","usage":{"input_tokens":85000,"output_tokens":350,"cache_read_input_tokens":19000,"cache_creation_input_tokens":42000},"content":[{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"src/mcp.rs"}},{"type":"text","text":"Checked MCP schema."}]}}"#
+        );
+
+        let rep = scan_in_memory_sessions(
+            &[(".claude/projects/alma-app/cache-drop-1.jsonl", jsonl)],
+            AgentFilter::All,
+            10,
+        );
+        assert_eq!(rep.sessions_scanned, 1);
+        assert_eq!(rep.sessions_with_cache_collapse, 1);
+        assert_eq!(rep.total_cache_collapse_tokens, 127_000);
+        let sess = &rep.top_sessions[0];
+        assert_eq!(sess.cache_collapse_count, 1);
+        assert!(sess.waste_flags.iter().any(|f| f == "CACHE-DROP(1x)"));
+        assert!(sess.waste_flags.iter().any(|f| f == "DUP-READ(1)"));
+
+        let detail = inspect_session_detail_from_str("cache-drop-1.jsonl", jsonl).unwrap();
+        assert!(detail.contains("\"tool_events\":["));
+        assert!(detail.contains("\"is_duplicate\":true"));
+        assert!(detail.contains("\"turn_usage\":["));
+        assert!(detail.contains("\"cache_collapse_count\":1"));
     }
 }

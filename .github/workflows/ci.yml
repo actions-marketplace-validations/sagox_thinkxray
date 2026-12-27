@@ -41,6 +41,7 @@ jobs:
       - name: Smoke test CLI, Marketplace action.yml & playground JS
         run: |
           node --check web/app.js
+          node --check npm/bin/thinkxray.js
           sh -n install.sh
           python3 -c 'import re; txt=open("action.yml").read(); d=re.search(r"^description:\s*\"([^\"]+)\"", txt, re.M).group(1); assert len(d) < 125, f"action.yml description too long: {len(d)}"; print("action.yml description len:", len(d))'
           ./target/release/thinkxray analyze fixtures/deepseek_loop.txt --format json --share-url | grep -q '"share_url"'
@@ -48,8 +49,9 @@ jobs:
           ./target/release/thinkxray check fixtures/deepseek_clean.txt --fail-on-loop --max-overthinking 10 --require-grounded
           ./target/release/thinkxray timeline fixtures/deepseek_loop.txt | grep -q '<svg'
           ! ./target/release/thinkxray check fixtures/claude_agent_grounding.jsonl --require-grounded
-          ./target/release/thinkxray scan --dir fixtures --format json | grep -q '"schema_version":"0.3.0"'
+          ./target/release/thinkxray scan --dir fixtures --format json | grep -q '"schema_version":"0.4.0"'
           ./target/release/thinkxray scan --dir fixtures --format svg | grep -q '<svg'
           ! ./target/release/thinkxray scan --dir fixtures --format svg | grep -q '<style'
           ./target/release/thinkxray hook --print-config | grep -q 'thinkxray hook --format json'
+          ./target/release/thinkxray hook install --target all --project --dry-run | grep -q 'thinkxray hook --format json'
           ./target/release/thinkxray hook --transcript fixtures/claude_agent_grounding.jsonl --format json | grep -q '"systemMessage"'

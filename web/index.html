@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none';" />
-  <title>thinkxray — Zero-Upload Coding-Agent Session &amp; Reasoning Trace X-Ray</title>
+  <title>thinkxray — Local Coding-Agent Session, Cost, Cache-Drop &amp; Loop X-Ray</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d1117'/%3E%3Ctext x='3' y='12' fill='%23c084fc' font-family='monospace' font-size='11' font-weight='700'%3EX%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -19,6 +20,7 @@
         <button id="mode-analyze" class="tab" type="button">Analyze &amp; Timeline</button>
         <button id="mode-diff" class="tab" type="button">Before / After Diff</button>
       </div>
+      <button id="btn-rescan" class="btn secondary hidden" type="button">Rescan Disk</button>
       <button id="btn-share" class="btn secondary" type="button" title="Copy #trace= URL fragment (never touches a server)">Copy #trace= Link</button>
       <button id="btn-theme" class="btn secondary" type="button" aria-label="Toggle theme">Theme</button>
       <a class="btn ghost" href="https://github.com/sagox/thinkxray" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -26,8 +28,8 @@
   </header>
 
   <main class="container">
-    <section class="presets">
-      <span class="label">Presets:</span>
+    <section class="presets" id="presets-bar">
+      <span class="label" id="presets-label">Presets:</span>
       <button class="chip" type="button" data-preset="local-scan-bundle">Multi-Agent Scan (Claude + Codex + Gemini + OpenCode)</button>
       <button class="chip" type="button" data-preset="deepseek-loop">DeepSeek Overthinking Loop</button>
       <button class="chip" type="button" data-preset="deepseek-diff">Before vs After Diff</button>
@@ -37,11 +39,21 @@
       <input id="file-picker" class="hidden" type="file" multiple accept=".jsonl,.json,.txt" />
     </section>
 
+    <section class="presets hidden" id="local-filters">
+      <span class="label">Agent Filter:</span>
+      <button class="chip active" type="button" data-agent="all">All Agents</button>
+      <button class="chip" type="button" data-agent="claude">Claude Code</button>
+      <button class="chip" type="button" data-agent="codex">Codex CLI</button>
+      <button class="chip" type="button" data-agent="gemini">Gemini / Antigravity</button>
+      <button class="chip" type="button" data-agent="opencode">OpenCode</button>
+      <button class="chip" type="button" data-agent="cursor">Cursor</button>
+    </section>
+
     <section class="input-grid" id="input-grid">
       <div class="panel" id="primary-panel">
         <div class="panel-head">
           <h2 id="primary-input-title">Session Bundle or Drop Local Files (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor)</h2>
-          <span class="hint">100% local in browser RAM · CLI: thinkxray scan</span>
+          <span class="hint" id="primary-input-hint">100% local in browser RAM · CLI: thinkxray ui</span>
         </div>
         <textarea id="trace-input" spellcheck="false" placeholder="Drop local .jsonl/.json files here, or paste Claude Code .jsonl, Codex rollout, OpenCode JSON, DeepSeek <think>, or OpenAI Responses JSON..."></textarea>
       </div>
@@ -58,7 +70,7 @@
 
     <section class="panel" id="timeline-panel">
       <div class="panel-head">
-        <h2 id="visual-panel-title">Local Coding-Agent Token-Burn &amp; Waste X-Ray</h2>
+        <h2 id="visual-panel-title">Local Coding-Agent Token-Burn, Cache-Drop &amp; Waste X-Ray</h2>
         <div class="head-actions">
           <button id="btn-download-svg" class="btn secondary small" type="button">Download SVG</button>
         </div>
@@ -69,21 +81,29 @@
     <section class="results-grid">
       <div class="panel">
         <div class="panel-head">
-          <h2 id="left-list-title">Recommendations &amp; Grounding</h2>
+          <h2 id="left-list-title">Recommendations &amp; Hotspots</h2>
         </div>
         <div id="diagnostics-list" class="list"></div>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <h2 id="right-list-title">Sessions &amp; Reasoning Steps</h2>
+          <h2 id="right-list-title">Top Sessions (Click to Inspect Tool Calls)</h2>
         </div>
         <div id="steps-list" class="list"></div>
       </div>
     </section>
+
+    <section class="panel hidden" id="inspector-panel">
+      <div class="panel-head">
+        <h2 id="inspector-title">Reconstructed Session Inspector</h2>
+        <span class="hint" id="inspector-meta">Click any session above to inspect tool calls, duplicate reads &amp; prefix-cache turns</span>
+      </div>
+      <div id="inspector-body" class="inspector-grid"></div>
+    </section>
   </main>
 
   <footer class="footer">
-    <span>thinkxray v0.3.0 runs pure Rust std compiled to WebAssembly. Zero LLM calls, zero telemetry, zero uploads.</span>
+    <span>thinkxray v0.4.0 runs pure Rust std locally or in browser WebAssembly. Zero LLM calls, zero telemetry, zero uploads.</span>
     <span><a href="https://github.com/sagox/thinkxray#limitations--non-goals" target="_blank" rel="noopener noreferrer">Limitations &amp; Non-Goals</a></span>
   </footer>
 
