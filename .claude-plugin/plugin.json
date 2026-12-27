@@ -1,7 +1,7 @@
 {
   "name": "thinkxray",
-  "version": "0.3.0",
-  "description": "Zero-config offline X-Ray for local coding-agent sessions (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor), Stop hooks & reasoning traces: token burn, blind duplicate file reads, loops & grounding.",
+  "version": "0.4.0",
+  "description": "Zero-config local coding-agent dashboard (thinkxray ui), token/cache-collapse auditor & Stop hook for Claude Code, Codex, Gemini, OpenCode & Cursor.",
   "author": {
     "name": "sagox",
     "url": "https://github.com/sagox"

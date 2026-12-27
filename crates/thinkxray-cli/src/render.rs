@@ -10,13 +10,14 @@ pub fn render_scan_text(report: &ScanReport) -> String {
     };
 
     out.push_str(&format!(
-        "thinkxray scan — {} session(s) | est_cost: ${:.4} | avoidable_waste: ${:.4} ({:.1}%, ~{} tok) | dup_reads: {} | loops: {}\n",
+        "thinkxray scan — {} session(s) | est_cost: ${:.4} | avoidable_waste: ${:.4} ({:.1}%, ~{} tok) | dup_reads: {} | cache_drops: {} | loops: {}\n",
         report.sessions_scanned,
         report.total_estimated_cost_usd,
         report.total_wasted_cost_usd,
         waste_pct,
         fmt_compact_num(report.total_wasted_tokens),
         report.total_duplicate_reads,
+        report.sessions_with_cache_collapse,
         report.sessions_with_loops
     ));
     out.push_str(&format!(
@@ -42,7 +43,7 @@ pub fn render_scan_text(report: &ScanReport) -> String {
         out.push_str("\nBy Agent:\n");
         for ab in &report.by_agent {
             out.push_str(&format!(
-                "  {:<20} sessions={:<3} tokens={:<8} think={:<7} cost=${:<7.4} waste=${:<7.4} dups={} loops={}\n",
+                "  {:<20} sessions={:<3} tokens={:<8} think={:<7} cost=${:<7.4} waste=${:<7.4} dups={} cache_drops={} loops={}\n",
                 ab.agent.display_name(),
                 ab.sessions,
                 fmt_compact_num(ab.total_tokens),
@@ -50,6 +51,7 @@ pub fn render_scan_text(report: &ScanReport) -> String {
                 ab.estimated_cost_usd,
                 ab.estimated_wasted_cost_usd,
                 ab.duplicate_reads,
+                ab.cache_collapse_sessions,
                 ab.loop_sessions
             ));
         }
@@ -142,6 +144,11 @@ pub fn render_scan_markdown(report: &ScanReport) -> String {
     out.push_str(&format!(
         "| Blind Duplicate File Reads | {} |\n",
         report.total_duplicate_reads
+    ));
+    out.push_str(&format!(
+        "| Prefix-Cache Collapses | {} session(s) (~{} re-prefill tokens) |\n",
+        report.sessions_with_cache_collapse,
+        fmt_compact_num(report.total_cache_collapse_tokens)
     ));
     out.push_str(&format!(
         "| Sessions with Loops / Grounding Issues | {} loops / {} grounding |\n\n",

@@ -132,16 +132,16 @@
       {
         name: ".claude/projects/api-gateway/sess-9f2a.jsonl",
         content: [
-          JSON.stringify({ type: "user", sessionId: "sess-9f2a", cwd: "/work/api-gateway", message: { role: "user", content: "Fix rate limiter and check tests" } }),
-          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m1", model: "claude-opus-4-5-20251101", role: "assistant", usage: { input_tokens: 2200, output_tokens: 780, cache_read_input_tokens: 34000, cache_creation_input_tokens: 4500 }, content: [{ type: "thinking", thinking: "Inspecting src/middleware/rate_limit.rs first." }, { type: "tool_use", id: "t1", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }] } }),
+          JSON.stringify({ type: "user", sessionId: "sess-9f2a", cwd: "/work/api-gateway", message: { role: "user", content: "Fix rate limiter and keep MCP schemas stable" } }),
+          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m1", model: "claude-opus-5-6", role: "assistant", usage: { input_tokens: 2200, output_tokens: 780, cache_read_input_tokens: 490000, cache_creation_input_tokens: 4500 }, content: [{ type: "thinking", thinking: "Inspecting src/middleware/rate_limit.rs first." }, { type: "tool_use", id: "t1", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }] } }),
           JSON.stringify({ type: "user", sessionId: "sess-9f2a", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "pub fn check() -> bool { true }" }] } }),
-          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m2", model: "claude-opus-4-5-20251101", role: "assistant", usage: { input_tokens: 1600, output_tokens: 940, cache_read_input_tokens: 36000, cache_creation_input_tokens: 0 }, content: [{ type: "thinking", thinking: "Wait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic." }, { type: "tool_use", id: "t2", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }, { type: "text", text: "Rate limiter updated cleanly." }] } })
+          JSON.stringify({ type: "assistant", sessionId: "sess-9f2a", message: { id: "m2", model: "claude-opus-5-6", role: "assistant", usage: { input_tokens: 84000, output_tokens: 940, cache_read_input_tokens: 19000, cache_creation_input_tokens: 42000 }, content: [{ type: "thinking", thinking: "Wait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic.\n\nWait, let me double-check the rate limiter logic." }, { type: "tool_use", id: "t2", name: "Read", input: { file_path: "src/middleware/rate_limit.rs" } }, { type: "text", text: "Rate limiter updated cleanly." }] } })
         ].join("\n")
       },
       {
         name: ".codex/sessions/2026/12/25/rollout-8b3d.jsonl",
         content: [
-          JSON.stringify({ type: "session_meta", payload: { id: "rollout-8b3d", cwd: "/work/sql-planner", model: "gpt-5-codex" } }),
+          JSON.stringify({ type: "session_meta", payload: { id: "rollout-8b3d", cwd: "/work/sql-planner", model: "gpt-6.3-astra" } }),
           JSON.stringify({ type: "response_item", payload: { type: "reasoning", summary: [{ type: "summary_text", text: "Checking planner index selectivity." }] } }),
           JSON.stringify({ type: "response_item", payload: { type: "function_call", call_id: "c1", name: "read_file", arguments: "{\"path\":\"src/planner.rs\"}" } }),
           JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "c1", output: "fn plan() {}" } }),
@@ -157,14 +157,14 @@
           projectHash: "ui-kit",
           messages: [
             { id: "1", type: "user", content: "Summarize README" },
-            { id: "2", type: "gemini", model: "gemini-2.5-pro", content: "Summarized cleanly.", thoughts: [{ subject: "Read", description: "Checking README." }], tokens: { input: 3200, output: 240, cached: 1400, thoughts: 310, tool: 40, total: 3790 } }
+            { id: "2", type: "gemini", model: "gemini-helium", content: "Summarized cleanly.", thoughts: [{ subject: "Read", description: "Checking README." }], tokens: { input: 3200, output: 240, cached: 1400, thoughts: 310, tool: 40, total: 3790 } }
           ]
         })
       },
       {
         name: ".local/share/opencode/storage/oc-proxy-04.json",
         content: JSON.stringify({
-          info: { id: "oc-proxy-04", cwd: "/work/edge-proxy", modelID: "deepseek-v4", tokens: { input: 9500, output: 1100, reasoning: 420, cache: { read: 14000, write: 0 } } },
+          info: { id: "oc-proxy-04", cwd: "/work/edge-proxy", modelID: "kimi-k3", tokens: { input: 9500, output: 1100, reasoning: 420, cache: { read: 14000, write: 0 } } },
           parts: [
             { type: "reasoning", text: "Checking upstream TLS handshake timeout." },
             { type: "text", text: "Proxy config verified." }
@@ -174,9 +174,13 @@
     ], null, 2)
   };
 
+  const isLocalServer = document.documentElement.getAttribute("data-mode") === "local";
+  let csrfToken = "";
+  let localAgentFilter = "all";
   let wasm = null;
   let currentMode = "scan";
   let lastSvg = "";
+  let selectedSessionPath = "";
 
   const elStatus = document.getElementById("wasm-status");
   const elInput = document.getElementById("trace-input");
@@ -193,6 +197,14 @@
   const elLeftTitle = document.getElementById("left-list-title");
   const elRightTitle = document.getElementById("right-list-title");
   const elFilePicker = document.getElementById("file-picker");
+  const elPresetsBar = document.getElementById("presets-bar");
+  const elLocalFilters = document.getElementById("local-filters");
+  const elBtnRescan = document.getElementById("btn-rescan");
+  const elBtnShare = document.getElementById("btn-share");
+  const elInspectorPanel = document.getElementById("inspector-panel");
+  const elInspectorTitle = document.getElementById("inspector-title");
+  const elInspectorMeta = document.getElementById("inspector-meta");
+  const elInspectorBody = document.getElementById("inspector-body");
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8");
@@ -235,6 +247,16 @@
     }
   }
 
+  function injectSvg(svgOut) {
+    clearEl(elTimeline);
+    lastSvg = svgOut;
+    const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
+    if (doc.documentElement && doc.documentElement.nodeName === "svg") {
+      doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
+      elTimeline.appendChild(document.importNode(doc.documentElement, true));
+    }
+  }
+
   function addStat(label, value) {
     const card = document.createElement("div");
     card.className = "stat";
@@ -264,46 +286,128 @@
     return card;
   }
 
-  function renderAnalysis(text) {
-    elTimelinePanel.classList.remove("hidden");
-    clearEl(elSummary);
-    clearEl(elDiags);
-    clearEl(elSteps);
+  function renderSessionInspector(detail) {
+    elInspectorPanel.classList.remove("hidden");
+    clearEl(elInspectorBody);
+    const s = detail.session;
+    elInspectorTitle.textContent = "Session Inspector — [" + s.agent + "] " + s.project + "/" + s.session_id;
+    elInspectorMeta.textContent = s.model + " (" + s.pricing_family + ") · $" + s.estimated_cost_usd.toFixed(4) + " · waste $" + s.estimated_wasted_cost_usd.toFixed(4);
 
-    if (!wasm) return;
-    const buf = writeUtf8(text);
-    const rc = wasm.analyze_trace(buf.ptr, buf.len);
+    const leftCol = document.createElement("div");
+    leftCol.className = "list";
+    if (!detail.tool_events || detail.tool_events.length === 0) {
+      addCard(leftCol, "Tool Calls", "No tool calls recorded in this session.", "");
+    } else {
+      for (const ev of detail.tool_events) {
+        const tag = ev.is_duplicate ? " [DUP READ - WASTED]" : (ev.is_error ? " [TOOL ERROR]" : "");
+        const sev = ev.is_duplicate ? "critical" : (ev.is_error ? "warning" : "verification");
+        const target = ev.file_path ? " (" + ev.file_path + ")" : "";
+        const body = (ev.input_excerpt || "") + (ev.output_excerpt ? " -> " + ev.output_excerpt : "");
+        addCard(leftCol, "Turn #" + ev.turn + " · " + ev.name + target + tag, body, sev);
+      }
+    }
+
+    const rightCol = document.createElement("div");
+    rightCol.className = "list";
+    if (detail.prompts && detail.prompts.length > 0) {
+      addCard(rightCol, "Initial User Prompt", detail.prompts[0], "hypothesis");
+    }
+    if (detail.turn_usage && detail.turn_usage.length > 0) {
+      const turnSummary = detail.turn_usage
+        .map((u) => "T" + u.turn + ": in=" + u.input + " cache_read=" + u.cache_read + " write=" + u.cache_write)
+        .join(" | ");
+      addCard(
+        rightCol,
+        "Turn-by-Turn Cache & Prefill (" + s.cache_collapse_count + " drop(s))",
+        turnSummary,
+        s.cache_collapse_count > 0 ? "critical" : "verification"
+      );
+    }
+    if (detail.reasoning_steps && detail.reasoning_steps.length > 0) {
+      for (const st of detail.reasoning_steps.slice(0, 6)) {
+        addCard(rightCol, "Turn #" + st.turn + (st.redacted ? " [Redacted]" : " Thinking"), st.excerpt, "synthesis");
+      }
+    }
+    elInspectorBody.appendChild(leftCol);
+    elInspectorBody.appendChild(rightCol);
+  }
+
+  async function inspectSession(sessionPath, rawContentFallback) {
+    selectedSessionPath = sessionPath;
+    if (isLocalServer) {
+      const resp = await fetch("api/session?path=" + encodeURIComponent(sessionPath));
+      if (resp.ok) {
+        renderSessionInspector(await resp.json());
+      }
+      return;
+    }
+    if (!wasm || !rawContentFallback) return;
+    const buf = writeUtf8(rawContentFallback);
+    const rc = wasm.inspect_session_detail(buf.ptr, buf.len);
     const out = readResult();
     wasm.dealloc(buf.ptr, buf.len);
+    if (rc === 0) {
+      renderSessionInspector(JSON.parse(out));
+    }
+  }
 
-    if (rc !== 0) {
-      addStat("Status", "Parse Error");
-      addCard(elDiags, "Could not parse trace", out, "warning");
-      clearEl(elTimeline);
+  function displayScanReport(rep, rawEntriesMap) {
+    const tot = rep.totals;
+    addStat("Sessions", String(rep.sessions_scanned));
+    addStat("Est. Cost", "$" + tot.estimated_cost_usd.toFixed(4));
+    addStat("Avoidable Waste", "$" + tot.wasted_cost_usd.toFixed(4));
+    addStat("Dup Reads / Cache Drops", tot.duplicate_reads + " / " + (tot.sessions_with_cache_collapse || 0));
+    addStat("Loops / Grounding", tot.sessions_with_loops + " / " + tot.sessions_with_grounding_mismatches);
+
+    for (const r of rep.recommendations) {
+      addCard(elDiags, "Actionable Recommendation", r, tot.sessions_with_waste > 0 ? "warning" : "");
+    }
+    for (const h of rep.duplicate_read_hotspots) {
+      addCard(
+        elDiags,
+        "Blind Duplicate Read: " + h.path,
+        h.extra_reads + "x extra re-read(s) without intervening edits (~" + h.est_tokens + " wasted tokens)",
+        "critical"
+      );
+    }
+
+    if (rep.top_sessions.length === 0) {
+      addCard(elSteps, "No sessions found", "No matching local sessions in ~/.claude, ~/.codex, ~/.gemini, ~/.opencode, or ~/.cursor.", "");
       return;
     }
 
-    const rep = JSON.parse(out);
+    rep.top_sessions.forEach((s, idx) => {
+      const flags = s.waste_flags.length > 0 ? s.waste_flags.join(" · ") : "CLEAN";
+      const card = addCard(
+        elSteps,
+        "[" + s.agent + "] " + s.project + "/" + s.session_id + " · $" + s.estimated_cost_usd.toFixed(4),
+        s.model + " | " + s.total_tokens + " tok (think " + s.thinking_share_pct.toFixed(1) + "%, cache " + s.cache_hit_pct.toFixed(0) + "%) | " + flags,
+        (s.has_waste ? "warning" : "") + " clickable" + (s.file_path === selectedSessionPath ? " selected" : "")
+      );
+      const rawContent = rawEntriesMap ? (rawEntriesMap.get(s.file_path) || rawEntriesMap.get("__single__") || "") : "";
+      card.addEventListener("click", () => {
+        for (const el of elSteps.querySelectorAll(".card")) {
+          el.classList.remove("selected");
+        }
+        card.classList.add("selected");
+        inspectSession(s.file_path, rawContent);
+      });
+      if (idx === 0 && !selectedSessionPath) {
+        card.classList.add("selected");
+        inspectSession(s.file_path, rawContent);
+      }
+    });
+  }
+
+  function renderAnalysisResult(rep, svgOut) {
     addStat("Format", rep.format_display);
     addStat("Est. Think Tokens", String(rep.est_think_tokens));
     addStat("Overthinking Tax", rep.overthinking_tax_pct.toFixed(1) + "%");
     addStat("Backtracks / Loop", rep.backtrack_count + " / " + (rep.loop_detected ? rep.max_loop_repeats + "x" : "No"));
     addStat("Grounding Mismatches", String(rep.grounding_mismatches_count));
 
-    // Render SVG Timeline via Rust-WASM
-    const fbuf = writeUtf8(text);
-    const frc = wasm.render_timeline(fbuf.ptr, fbuf.len, 1140);
-    const svgOut = readResult();
-    wasm.dealloc(fbuf.ptr, fbuf.len);
-    clearEl(elTimeline);
-    if (frc === 0) {
-      lastSvg = svgOut;
-      const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
-      if (doc.documentElement && doc.documentElement.nodeName === "svg") {
-        // Standalone SVG keeps <style> in lastSvg; inline DOM copy uses web/style.css under strict style-src 'self'
-        doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
-        elTimeline.appendChild(document.importNode(doc.documentElement, true));
-      }
+    if (svgOut) {
+      injectSvg(svgOut);
     }
 
     if (rep.grounding_mismatches.length > 0) {
@@ -354,27 +458,52 @@
     }
   }
 
-  function renderDiff(beforeText, afterText) {
-    elTimelinePanel.classList.add("hidden");
+  async function renderAnalysis(text) {
+    elTimelinePanel.classList.remove("hidden");
+    elInspectorPanel.classList.add("hidden");
     clearEl(elSummary);
     clearEl(elDiags);
     clearEl(elSteps);
-    if (!wasm) return;
 
-    const a = writeUtf8(beforeText);
-    const b = writeUtf8(afterText);
-    const rc = wasm.diff_traces(a.ptr, a.len, b.ptr, b.len);
-    const out = readResult();
-    wasm.dealloc(a.ptr, a.len);
-    wasm.dealloc(b.ptr, b.len);
-
-    if (rc !== 0) {
-      addStat("Diff Status", "Error");
-      addCard(elDiags, "Could not diff traces", out, "warning");
+    if (isLocalServer) {
+      const resp = await fetch("api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Thinkxray-Token": csrfToken },
+        body: JSON.stringify({ trace: text })
+      });
+      if (!resp.ok) {
+        addStat("Status", "Parse Error");
+        addCard(elDiags, "Could not parse trace", await resp.text(), "warning");
+        clearEl(elTimeline);
+        return;
+      }
+      const data = await resp.json();
+      renderAnalysisResult(data.report, data.svg);
       return;
     }
 
-    const d = JSON.parse(out);
+    if (!wasm) return;
+    const buf = writeUtf8(text);
+    const rc = wasm.analyze_trace(buf.ptr, buf.len);
+    const out = readResult();
+    wasm.dealloc(buf.ptr, buf.len);
+
+    if (rc !== 0) {
+      addStat("Status", "Parse Error");
+      addCard(elDiags, "Could not parse trace", out, "warning");
+      clearEl(elTimeline);
+      return;
+    }
+
+    const rep = JSON.parse(out);
+    const fbuf = writeUtf8(text);
+    const frc = wasm.render_timeline(fbuf.ptr, fbuf.len, 1140);
+    const svgOut = readResult();
+    wasm.dealloc(fbuf.ptr, fbuf.len);
+    renderAnalysisResult(rep, frc === 0 ? svgOut : "");
+  }
+
+  function renderDiffResult(d) {
     addStat("Est. Think Tokens", d.before_est_think_tokens + " -> " + d.after_est_think_tokens);
     addStat("Token Delta", (d.token_delta >= 0 ? "+" : "") + d.token_delta + " (" + (d.token_delta_pct >= 0 ? "+" : "") + d.token_delta_pct.toFixed(1) + "%)");
     addStat("Overthinking Tax", d.before_overthinking_tax_pct.toFixed(1) + "% -> " + d.after_overthinking_tax_pct.toFixed(1) + "%");
@@ -396,13 +525,96 @@
     );
   }
 
-  function renderScan(text) {
-    elTimelinePanel.classList.remove("hidden");
+  async function renderDiff(beforeText, afterText) {
+    elTimelinePanel.classList.add("hidden");
+    elInspectorPanel.classList.add("hidden");
     clearEl(elSummary);
     clearEl(elDiags);
     clearEl(elSteps);
 
+    if (isLocalServer) {
+      const resp = await fetch("api/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Thinkxray-Token": csrfToken },
+        body: JSON.stringify({ before: beforeText, after: afterText })
+      });
+      if (!resp.ok) {
+        addStat("Diff Status", "Error");
+        addCard(elDiags, "Could not diff traces", await resp.text(), "warning");
+        return;
+      }
+      renderDiffResult(await resp.json());
+      return;
+    }
+
     if (!wasm) return;
+    const a = writeUtf8(beforeText);
+    const b = writeUtf8(afterText);
+    const rc = wasm.diff_traces(a.ptr, a.len, b.ptr, b.len);
+    const out = readResult();
+    wasm.dealloc(a.ptr, a.len);
+    wasm.dealloc(b.ptr, b.len);
+
+    if (rc !== 0) {
+      addStat("Diff Status", "Error");
+      addCard(elDiags, "Could not diff traces", out, "warning");
+      return;
+    }
+    renderDiffResult(JSON.parse(out));
+  }
+
+  async function renderLocalDiskScan() {
+    elTimelinePanel.classList.remove("hidden");
+    clearEl(elSummary);
+    clearEl(elDiags);
+    clearEl(elSteps);
+    selectedSessionPath = "";
+
+    const q = "?agent=" + encodeURIComponent(localAgentFilter);
+    const [repResp, svgResp] = await Promise.all([
+      fetch("api/scan" + q),
+      fetch("api/scan.svg" + q)
+    ]);
+    if (!repResp.ok) {
+      addStat("Scan Status", "Error");
+      addCard(elDiags, "Local scan failed", await repResp.text(), "warning");
+      return;
+    }
+    const rep = await repResp.json();
+    if (svgResp.ok) {
+      injectSvg(await svgResp.text());
+    }
+    displayScanReport(rep, null);
+  }
+
+  function renderScan(text) {
+    if (isLocalServer) {
+      renderLocalDiskScan();
+      return;
+    }
+    elTimelinePanel.classList.remove("hidden");
+    clearEl(elSummary);
+    clearEl(elDiags);
+    clearEl(elSteps);
+    selectedSessionPath = "";
+
+    if (!wasm) return;
+    const rawEntriesMap = new Map();
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && item.name && typeof item.content === "string") {
+            rawEntriesMap.set(item.name, item.content);
+          }
+        }
+      } else {
+        rawEntriesMap.set("__single__", text);
+      }
+    } catch (_) {
+      rawEntriesMap.set("__single__", text);
+    }
+
     const buf = writeUtf8(text);
     const rc = wasm.scan_session_bundle(buf.ptr, buf.len);
     const out = readResult();
@@ -412,52 +624,19 @@
       addStat("Scan Status", "Waiting / Error");
       addCard(elDiags, "Could not scan session bundle", out, "warning");
       clearEl(elTimeline);
+      elInspectorPanel.classList.add("hidden");
       return;
     }
 
     const rep = JSON.parse(out);
-    const tot = rep.totals;
-    addStat("Sessions", String(rep.sessions_scanned));
-    addStat("Est. Cost", "$" + tot.estimated_cost_usd.toFixed(4));
-    addStat("Avoidable Waste", "$" + tot.wasted_cost_usd.toFixed(4));
-    addStat("Dup File Reads", String(tot.duplicate_reads));
-    addStat("Loops / Grounding", tot.sessions_with_loops + " / " + tot.sessions_with_grounding_mismatches);
-
     const sbuf = writeUtf8(text);
     const src = wasm.render_scan_card(sbuf.ptr, sbuf.len, 1140);
     const svgOut = readResult();
     wasm.dealloc(sbuf.ptr, sbuf.len);
-    clearEl(elTimeline);
     if (src === 0) {
-      lastSvg = svgOut;
-      const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
-      if (doc.documentElement && doc.documentElement.nodeName === "svg") {
-        doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
-        elTimeline.appendChild(document.importNode(doc.documentElement, true));
-      }
+      injectSvg(svgOut);
     }
-
-    for (const r of rep.recommendations) {
-      addCard(elDiags, "Actionable Recommendation", r, tot.sessions_with_waste > 0 ? "warning" : "");
-    }
-    for (const h of rep.duplicate_read_hotspots) {
-      addCard(
-        elDiags,
-        "Blind Duplicate Read: " + h.path,
-        h.extra_reads + "x extra re-read(s) without intervening edits (~" + h.est_tokens + " wasted tokens)",
-        "critical"
-      );
-    }
-
-    for (const s of rep.top_sessions) {
-      const flags = s.waste_flags.length > 0 ? s.waste_flags.join(" · ") : "CLEAN";
-      addCard(
-        elSteps,
-        "[" + s.agent + "] " + s.project + "/" + s.session_id + " · $" + s.estimated_cost_usd.toFixed(4),
-        s.model + " | " + s.total_tokens + " tok (think " + s.thinking_share_pct.toFixed(1) + "%, cache " + s.cache_hit_pct.toFixed(0) + "%) | " + flags,
-        s.has_waste ? "warning" : ""
-      );
-    }
+    displayScanReport(rep, rawEntriesMap);
   }
 
   function runCurrent() {
@@ -481,12 +660,18 @@
     elDiffPanel.classList.toggle("hidden", !isDiff);
     elGrid.classList.toggle("two-col", isDiff);
 
+    if (isLocalServer) {
+      elPrimaryPanel.classList.toggle("hidden", isScan);
+      elLocalFilters.classList.toggle("hidden", !isScan);
+      elPresetsBar.classList.toggle("hidden", isScan);
+    }
+
     if (isScan) {
       document.getElementById("primary-input-title").textContent =
         "Session Bundle or Drop Local Files (~/.claude, ~/.codex, ~/.gemini, ~/.opencode, ~/.cursor)";
-      elVisualTitle.textContent = "Local Coding-Agent Token-Burn & Waste X-Ray";
+      elVisualTitle.textContent = "Local Coding-Agent Token-Burn, Cache-Drop & Waste X-Ray";
       elLeftTitle.textContent = "Recommendations & Duplicate Read Hotspots";
-      elRightTitle.textContent = "Top Token-Burning & Wasteful Sessions";
+      elRightTitle.textContent = "Top Sessions (Click to Inspect Tool Calls)";
     } else if (isDiff) {
       document.getElementById("primary-input-title").textContent = "Before Trace (Baseline)";
       elLeftTitle.textContent = "Diff Summary";
@@ -516,6 +701,24 @@
   document.getElementById("mode-analyze").addEventListener("click", () => setMode("analyze"));
   document.getElementById("mode-diff").addEventListener("click", () => setMode("diff"));
 
+  if (elBtnRescan) {
+    elBtnRescan.addEventListener("click", () => {
+      if (isLocalServer) renderLocalDiskScan();
+    });
+  }
+
+  for (const chip of document.querySelectorAll("[data-agent]")) {
+    chip.addEventListener("click", () => {
+      localAgentFilter = chip.getAttribute("data-agent") || "all";
+      for (const c of document.querySelectorAll("[data-agent]")) {
+        c.classList.toggle("active", c === chip);
+      }
+      if (isLocalServer && currentMode === "scan") {
+        renderLocalDiskScan();
+      }
+    });
+  }
+
   if (elFilePicker) {
     elFilePicker.addEventListener("change", (e) => loadDroppedFiles(e.target.files));
   }
@@ -543,9 +746,8 @@
     const hash = "#trace=" + encodeBase64Url(elInput.value.trim());
     history.replaceState(null, "", hash);
     navigator.clipboard?.writeText(window.location.href);
-    const btn = document.getElementById("btn-share");
-    btn.textContent = "Copied #trace= URL";
-    setTimeout(() => { btn.textContent = "Copy #trace= Link"; }, 1400);
+    elBtnShare.textContent = "Copied #trace= URL";
+    setTimeout(() => { elBtnShare.textContent = "Copy #trace= Link"; }, 1400);
   });
 
   document.getElementById("btn-download-svg").addEventListener("click", () => {
@@ -579,7 +781,26 @@
   elInput.addEventListener("input", runCurrent);
   elAfter.addEventListener("input", runCurrent);
 
-  async function initWasm() {
+  async function init() {
+    if (isLocalServer) {
+      try {
+        const resp = await fetch("api/meta");
+        const meta = await resp.json();
+        csrfToken = meta.token || "";
+        localAgentFilter = meta.agent || "all";
+        elStatus.textContent = "Local UI · 127.0.0.1 · Zero Egress";
+        elBtnRescan.classList.remove("hidden");
+        elBtnShare.classList.add("hidden");
+        elInput.value = PRESETS["deepseek-loop"];
+        elAfter.value = PRESETS["deepseek-clean"];
+        setMode("scan");
+      } catch (err) {
+        elStatus.textContent = "Local API Error";
+        addCard(elDiags, "Failed to reach local server", String(err), "critical");
+      }
+      return;
+    }
+
     try {
       const resp = await fetch("thinkxray.wasm");
       const bytes = await resp.arrayBuffer();
@@ -607,5 +828,5 @@
     }
   }
 
-  initWasm();
+  init();
 })();

@@ -1,0 +1,29 @@
+{
+  "name": "thinkxray",
+  "version": "0.4.0",
+  "description": "Zero-config local coding-agent dashboard, token/cache-collapse auditor & Stop hook for Claude Code, Codex, Gemini, OpenCode & Cursor",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sagox/thinkxray.git"
+  },
+  "homepage": "https://sagox.github.io/thinkxray/",
+  "bin": {
+    "thinkxray": "bin/thinkxray.js"
+  },
+  "files": [
+    "bin/thinkxray.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "cursor",
+    "agent-skills",
+    "mcp",
+    "token-usage",
+    "devtools"
+  ]
+}
